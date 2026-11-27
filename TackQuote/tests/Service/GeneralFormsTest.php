@@ -92,7 +92,7 @@ class GeneralFormsTest extends TestCase
             $this->config[str_replace('TackQuote.config.', '', $key)] = $value;
         });
         $http = new MockHttpClient(function (string $method, string $url, array $options) use ($status, $body) {
-            $this->sent[] = ['method' => $method, 'url' => $url, 'headers' => $options['headers'] ?? []];
+            $this->sent[] = ['method' => $method, 'url' => $url, 'headers' => $options['headers'] ?? [], 'max_redirects' => $options['max_redirects'] ?? null];
 
             return new MockResponse($body, ['http_code' => $status, 'response_headers' => ['content-type' => 'application/json']]);
         });
@@ -119,11 +119,26 @@ class GeneralFormsTest extends TestCase
         static::assertSame('GET', $this->sent[0]['method']);
         static::assertSame(self::API . '/integrations/shopware/general-forms', $this->sent[0]['url']);
         static::assertContains('X-API-Key: tq_key', $this->sent[0]['headers']);
+        static::assertSame(0, $this->sent[0]['max_redirects'], 'the API key must never follow a redirect');
         static::assertSame([[
             'id' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'name' => 'Contact us', 'slug' => 'contact-us', 'embedUrl' => self::OK,
         ]], $result['forms']);
         static::assertSame($result['forms'], json_decode((string) $this->config['generalForms'], true));
         static::assertSame(self::OK, $service->find('contact-us')['embedUrl'] ?? null);
+    }
+
+    public function testPingNeverFollowsARedirectWithTheKey(): void
+    {
+        $seen = null;
+        $systemConfig = $this->createStub(SystemConfigService::class);
+        $systemConfig->method('get')->willReturnCallback(static fn (string $key) => ['TackQuote.config.apiKey' => 'tq_key', 'TackQuote.config.apiUrl' => self::API][$key] ?? null);
+        $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$seen) {
+            $seen = $options['max_redirects'] ?? null;
+
+            return new MockResponse('{"ok":true,"tenantId":"t"}', ['http_code' => 200]);
+        });
+        (new TackQuoteApiClient($http, $systemConfig))->ping();
+        static::assertSame(0, $seen);
     }
 
     public function testAFailureKeepsTheSavedList(): void
@@ -179,5 +194,23 @@ class GeneralFormsTest extends TestCase
         }
         static::assertSame('', $twig->render('missing'));
         static::assertSame('tackquote_form', $twig->getFunctions()[0]->getName());
+        static::assertStringContainsString('<script>', $html, 'no nonce attribute without a request nonce');
+    }
+
+    public function testTheListenerCarriesTheRequestCspNonce(): void
+    {
+        $this->config['generalForms'] = (string) json_encode([['name' => 'x', 'slug' => 'contact-us', 'embedUrl' => self::OK]]);
+        $request = new Request();
+        $request->attributes->set('_cspNonce', 'abc123+/=');
+        $stack = new RequestStack();
+        $stack->push($request);
+        $html = (new GeneralFormTwigExtension($stack, $this->service(200, '{}')))->render('contact-us');
+        static::assertStringContainsString('<script nonce="abc123+/=">', $html);
+
+        $bad = new Request();
+        $bad->attributes->set('_cspNonce', '"><img>');
+        $stack2 = new RequestStack();
+        $stack2->push($bad);
+        static::assertStringContainsString('<script>', (new GeneralFormTwigExtension($stack2, $this->service(200, '{}')))->render('contact-us'));
     }
 }

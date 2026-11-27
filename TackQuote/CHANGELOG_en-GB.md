@@ -10,6 +10,9 @@
   and saves them for the storefront. The storefront never asks TackQuote.
 * Only a link of exactly TackQuote's shape is framed, checked again on every render. The
   frame is sandboxed, lazy, sends only the origin as referrer, and grows with the form.
+* The inline height listener carries the request's CSP nonce when Shopware sets one.
+* Calls that send the API key (`ping`, the form list) never follow a redirect.
+* Uninstalling without "keep data" removes the saved form list.
 * A drag-and-drop CMS element is not included yet: it needs an Administration build per
   Shopware major (webpack on 6.5/6.6, Vite on 6.7), which this single 6.5–6.7 package
   cannot carry.

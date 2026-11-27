@@ -52,6 +52,20 @@ class GeneralFormTwigExtension extends AbstractExtension
             . ' class="tackquote-general-form" style="width:100%;border:0;min-height:' . (int) $v['min_height'] . 'px"'
             . ' loading="lazy" referrerpolicy="strict-origin-when-cross-origin"'
             . ' sandbox="allow-scripts allow-forms allow-same-origin allow-popups"></iframe>'
-            . '<script>' . $v['listener'] . '</script></div>';
+            . '<script' . $this->nonceAttribute($request) . '>' . $v['listener'] . '</script></div>';
+    }
+
+    /**
+     * ` nonce="…"` when the request carries a CSP nonce (Shopware keeps it in the request
+     * attribute `_cspNonce`, PlatformRequest::ATTRIBUTE_CSP_NONCE in 6.6), else ''.
+     */
+    private function nonceAttribute(?\Symfony\Component\HttpFoundation\Request $request): string
+    {
+        $nonce = $request?->attributes->get('_cspNonce');
+        if (!\is_string($nonce) || preg_match('#^[A-Za-z0-9+/=_-]{1,128}$#D', $nonce) !== 1) {
+            return '';
+        }
+
+        return ' nonce="' . htmlspecialchars($nonce, \ENT_QUOTES, 'UTF-8') . '"';
     }
 }
