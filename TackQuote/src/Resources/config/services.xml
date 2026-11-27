@@ -51,6 +51,23 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
+        <!-- 0.4.0: TackQuote General forms (saved list, storefront function, console refresh). -->
+        <service id="TackQuote\TackQuote\Service\GeneralFormsService">
+            <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Storefront\Framework\Twig\GeneralFormTwigExtension">
+            <argument type="service" id="request_stack"/>
+            <argument type="service" id="TackQuote\TackQuote\Service\GeneralFormsService"/>
+            <tag name="twig.extension"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Command\RefreshGeneralFormsCommand">
+            <argument type="service" id="TackQuote\TackQuote\Service\GeneralFormsService"/>
+            <tag name="console.command"/>
+        </service>
+
         <service id="TackQuote\TackQuote\Storefront\Controller\QuoteRequestController"
                  public="true">
             <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>

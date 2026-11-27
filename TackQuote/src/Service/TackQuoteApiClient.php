@@ -139,6 +139,59 @@ class TackQuoteApiClient
         }
     }
 
+    /**
+     * The seller's TackQuote General forms (0.4.0): `{forms: [{id, name, slug, embedUrl}]}`.
+     *
+     * `GET {apiUrl}/integrations/shopware/general-forms` with the same `X-API-Key` header as
+     * ping(). UNVERIFIED until the TackQuote side ships (contract from the TackQuote team).
+     * Called only by GeneralFormsService::refresh() (the `tackquote:general-forms:refresh`
+     * console command), never on a shopper's request.
+     *
+     * @return array{ok: bool, status: int, data?: array<mixed>, error?: string}
+     */
+    public function getGeneralForms(?string $salesChannelId = null): array
+    {
+        $apiKey = $this->getApiKey($salesChannelId);
+        if ($apiKey === null) {
+            return ['ok' => false, 'status' => 0, 'error' => 'No TackQuote API key is configured.'];
+        }
+
+        try {
+            $response = $this->httpClient->request(
+                'GET',
+                $this->getApiUrl($salesChannelId) . '/integrations/shopware/general-forms',
+                [
+                    'headers' => [
+                        'X-API-Key' => $apiKey,
+                        'Accept' => 'application/json',
+                    ],
+                    'timeout' => 10,
+                ]
+            );
+
+            $status = $response->getStatusCode();
+            if ($status === 401 || $status === 403) {
+                return ['ok' => false, 'status' => $status, 'error' => 'TackQuote rejected this API key.'];
+            }
+            if ($status === 404) {
+                return ['ok' => false, 'status' => $status, 'error' => 'This TackQuote server does not list General forms yet. Try again after TackQuote is updated.'];
+            }
+            if ($status >= 400) {
+                return ['ok' => false, 'status' => $status, 'error' => sprintf('TackQuote returned HTTP %d.', $status)];
+            }
+            $payload = $response->toArray(false);
+            if (!isset($payload['forms']) || !\is_array($payload['forms'])) {
+                return ['ok' => false, 'status' => $status, 'error' => 'TackQuote answered the form list in a shape this plugin does not read. Update the plugin, or try again later.'];
+            }
+
+            return ['ok' => true, 'status' => $status, 'data' => $payload];
+        } catch (TransportExceptionInterface $e) {
+            return ['ok' => false, 'status' => 0, 'error' => 'Could not reach TackQuote. Check the API URL, DNS and TLS.'];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'status' => 0, 'error' => 'TackQuote answered the form list in a shape this plugin does not read. Update the plugin, or try again later.'];
+        }
+    }
+
     public function isConfigured(?string $salesChannelId = null): bool
     {
         return $this->getTenantSlug($salesChannelId) !== null;

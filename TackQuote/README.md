@@ -138,6 +138,43 @@ security-fixed floor of that line. Pin 6.6.10.7 or newer; this plugin was tested
 - **B2B quote-only mode (catalog mode)** — turns the storefront into a B2B catalog with the
   cart disabled server-side. See the dedicated section below.
 
+## TackQuote forms on your storefront (0.4.0)
+
+A General form is a form you build in TackQuote under Forms, for any purpose. The plugin
+shows one by framing its hosted page from the TackQuote website, which runs the form, its
+spam check and its limits, and receives the submission. Nothing a visitor types reaches
+Shopware, and no storefront route is added for it.
+
+1. Load your forms (after adding or renaming one in TackQuote; from cron at most every
+   five minutes if you like):
+
+   ```
+   bin/console tackquote:general-forms:refresh                 # global plugin settings
+   bin/console tackquote:general-forms:refresh --sales-channel=<id>
+   ```
+
+   It calls `GET {apiUrl}/integrations/shopware/general-forms` with the `X-API-Key` the
+   plugin's connection check uses (UNVERIFIED until the TackQuote side ships), prints each
+   form with its Twig line, and saves the list in system config
+   `TackQuote.config.generalForms`. A failure keeps the saved list and exits 1.
+2. Place a form in any storefront template (theme or plugin override):
+   `{{ tackquote_form('contact-us') }}`.
+
+The storefront renders only a form in the saved list for the current sales channel, and
+checks its link again on every render: https; the website host that belongs to the API URL
+(`api.tackquote.com` gives `tackquote.com`; an API URL that is not `api.<host>` allows
+tackquote.com and its subdomains); `/f/<workspace>/<form>`; the query exactly `embed=1`.
+Anything else renders nothing. The iframe is sandboxed
+(`allow-scripts allow-forms allow-same-origin allow-popups`), lazy, sends only the origin as
+referrer, and grows with the form through a listener that accepts only its own iframe and
+TackQuote's origin, type `tackquote:form-height`, a finite height clamped to 100 to
+10,000 px. With a storefront Content-Security-Policy, allow `frame-src https://tackquote.com`
+and the inline listener (UNVERIFIED: Shopware's storefront sends no CSP by default).
+
+Not included yet: a drag-and-drop **CMS element**. It needs an Administration build per
+Shopware major (webpack on 6.5/6.6, Vite on 6.7, per the 6.7.0.0 release notes), which this
+single 6.5–6.7 package cannot carry.
+
 ## B2B quote-only mode
 
 Turns the whole storefront into a B2B catalog: no "Add to cart", customers request a
