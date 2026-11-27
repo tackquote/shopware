@@ -52,12 +52,14 @@ class GeneralFormTwigExtension extends AbstractExtension
             . ' class="tackquote-general-form" style="width:100%;border:0;min-height:' . (int) $v['min_height'] . 'px"'
             . ' loading="lazy" referrerpolicy="strict-origin-when-cross-origin"'
             . ' sandbox="allow-scripts allow-forms allow-same-origin allow-popups"></iframe>'
-            . '<script' . $this->nonceAttribute($request) . '>' . $v['listener'] . '</script></div>';
+            . '<script' . $this->nonceAttribute($this->requestStack->getMainRequest() ?? $request) . '>' . $v['listener'] . '</script></div>';
     }
 
     /**
      * ` nonce="…"` when the request carries a CSP nonce (Shopware keeps it in the request
-     * attribute `_cspNonce`, PlatformRequest::ATTRIBUTE_CSP_NONCE in 6.6), else ''.
+     * attribute `_cspNonce`, PlatformRequest::ATTRIBUTE_CSP_NONCE in 6.6), else ''. Read from
+     * the MAIN request, whose response carries the CSP header; a sub-request (an ESI or a
+     * CMS fragment) falls back to the current one.
      */
     private function nonceAttribute(?\Symfony\Component\HttpFoundation\Request $request): string
     {

@@ -207,6 +207,12 @@ class GeneralFormsTest extends TestCase
         $html = (new GeneralFormTwigExtension($stack, $this->service(200, '{}')))->render('contact-us');
         static::assertStringContainsString('<script nonce="abc123+/=">', $html);
 
+        // A sub-request without the attribute: the main request's nonce is used.
+        $sub = new RequestStack();
+        $sub->push($request);
+        $sub->push(new Request());
+        static::assertStringContainsString('<script nonce="abc123+/=">', (new GeneralFormTwigExtension($sub, $this->service(200, '{}')))->render('contact-us'));
+
         $bad = new Request();
         $bad->attributes->set('_cspNonce', '"><img>');
         $stack2 = new RequestStack();
