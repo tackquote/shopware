@@ -57,9 +57,14 @@ class GeneralFormTwigExtension extends AbstractExtension
 
     /**
      * ` nonce="…"` when the request carries a CSP nonce (Shopware keeps it in the request
-     * attribute `_cspNonce`, PlatformRequest::ATTRIBUTE_CSP_NONCE in 6.6), else ''. Read from
-     * the MAIN request, whose response carries the CSP header; a sub-request (an ESI or a
-     * CMS fragment) falls back to the current one.
+     * attribute `_cspNonce`, PlatformRequest::ATTRIBUTE_CSP_NONCE; CoreSubscriber sets it on
+     * every kernel request and writes it into the CSP header of that request's response),
+     * else ''. Read from the MAIN request, whose response is the one the browser gets: inside
+     * an inline sub-request (a Twig `render()` fragment) the main request is still on the
+     * stack, so its nonce is used, not the sub-request's own. An ESI fragment fetched by the
+     * HTTP cache is its own main request with its own CSP header. The `?? $request` only
+     * applies when no main request exists, and then the current request is null as well, so
+     * no nonce is written; it is not a fallback that changes the nonce for a sub-request.
      */
     private function nonceAttribute(?\Symfony\Component\HttpFoundation\Request $request): string
     {
