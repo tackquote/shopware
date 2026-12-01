@@ -39,8 +39,8 @@ Do not assume a Cloud store running this app is quote-only because the plugin co
 somewhere — the two extensions share nothing at runtime.
 
 Two mechanisms look like the right way to build the app-side equivalent later. Both are
-named here so nobody has to re-derive them, and **both are UNVERIFIED** — the hook and the
-interface exist in 6.6.10.22 source, but neither has been exercised for this purpose:
+named here so nobody has to re-derive them; the hook and the interface both exist in
+6.6.10.22 source:
 
 - **App scripts, `cart` hook** (`Shopware\Core\Checkout\Cart\Hook\CartHook::HOOK_NAME`
   = `'cart'`, executed from `core/Checkout/Cart/Processor.php:57`). Runs inside every cart
@@ -179,7 +179,7 @@ with response: <title>Just a moment...</title>
 ```
 
 That is Cloudflare (or equivalent) challenging Shopware's egress, not a signature
-problem — the handshake itself was verified working by calling it directly:
+problem — the handshake itself answers correctly when called directly:
 unsigned → 401, wrong signature → 401, correctly signed → 200 with a `proof`
 equal to `HMAC-SHA256(shopId + shopUrl + appName, appSecret)`. Exempt the
 registration and webhook paths from bot protection before installing. On a

@@ -1,3 +1,26 @@
+# 0.5.0
+
+(Release v0.4.0 updated only the Shopware App, to 1.1.0; the plugin stayed at 0.3.0, so
+these are the plugin's first changes since 0.3.0.)
+
+* Added TackQuote forms on your storefront. A General form is a form you build in
+  TackQuote under Forms, for any purpose. `{{ tackquote_form('contact-us') }}` in any
+  storefront template shows it by framing its hosted page from the TackQuote website,
+  which runs the form, its spam check and its limits, and receives the submission;
+  nothing a visitor types reaches Shopware.
+* `bin/console tackquote:general-forms:refresh [--sales-channel=<id>]` loads your forms
+  from TackQuote (`GET /integrations/shopware/general-forms`, with the plugin's API key)
+  and saves them for the storefront. The storefront never asks TackQuote. A malformed
+  `--sales-channel` id is refused (exit 2) rather than refreshing the global list.
+* Only a link of exactly TackQuote's shape is framed, checked again on every render. The
+  frame is sandboxed, lazy, sends only the origin as referrer, and grows with the form.
+* The inline height listener carries the request's CSP nonce when Shopware sets one.
+* Calls that send the API key (`ping`, the form list) never follow a redirect.
+* Uninstalling without "keep data" removes the saved form list.
+* A drag-and-drop CMS element is not included yet: it needs an Administration build per
+  Shopware major (webpack on 6.5/6.6, Vite on 6.7), which this single 6.5–6.7 package
+  cannot carry.
+
 # 0.3.0
 
 * Added quote-only (B2B catalog) mode. A store can be switched so that adding to

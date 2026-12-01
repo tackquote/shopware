@@ -3,7 +3,9 @@
 namespace TackQuote\TackQuote;
 
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheCookieEvent;
+use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Plugin;
+use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
@@ -47,5 +49,25 @@ class TackQuote extends Plugin
         }
 
         parent::build($container);
+    }
+
+    /**
+     * Uninstall without "keep data" removes the saved TackQuote General forms list
+     * (`TackQuote.config.generalForms`) for every sales channel. Shopware removes the
+     * settings declared in config.xml itself; this key is not declared there.
+     */
+    public function uninstall(UninstallContext $uninstallContext): void
+    {
+        parent::uninstall($uninstallContext);
+        if ($uninstallContext->keepUserData()) {
+            return;
+        }
+        $connection = $this->container?->get(Connection::class);
+        if ($connection instanceof Connection) {
+            $connection->executeStatement(
+                'DELETE FROM system_config WHERE configuration_key = :key',
+                ['key' => 'TackQuote.config.generalForms']
+            );
+        }
     }
 }
