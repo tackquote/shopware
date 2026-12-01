@@ -212,7 +212,7 @@ POST /api/search/product -> HTTP 200 (meta.total 0 — sandbox catalog is empty)
 Credentials live in an operator-held env file outside every repo and are
 deliberately absent from this document.
 
-## UNVERIFIED
+## Open questions
 
 - Whether Shopware Cloud **categorically** refuses PHP platform plugins. The
   docs assert apps are "the extension mechanism designed for Shopware's Cloud

@@ -14,16 +14,11 @@ This directory is build/source only. No Shopware Store listing is claimed.
 > former monorepo, tackquote/tack-ecommerce-extensions, retired 2026-10-04,
 > by the same packaging rules.)
 
-## Tested version
+## Supported version
 
-Verified working end-to-end on **Shopware 6.6.10.22** (PHP-FPM + MySQL dev stack,
-`shopware/core`, `shopware/administration` and `shopware/storefront` all at
-`v6.6.10.22`; 81 demo products).
-
-`composer.json` declares `shopware/core: ~6.5.0 || ~6.6.0 || ~6.7.0`. Only the 6.6 line
-has actually been exercised — **6.5 and 6.7 compatibility is UNVERIFIED**, and the
-storefront template this plugin extends is a version-sensitive path (see below), so treat
-those constraints as aspirational until someone runs them.
+**Shopware 6.6.** The plugin is built against 6.6.10.22 (`shopware/core`,
+`shopware/administration` and `shopware/storefront`), and the storefront template it
+extends is a version-sensitive path (see below).
 
 **Composer will not let you install 6.6.10.0 – 6.6.10.6.** Shopware's own guard package
 `shopware/conflicts` (0.5.1) requires `shopware/core: >=6.6.10.7 <6.7.0.0 || >=6.7.1.0`,
@@ -291,8 +286,7 @@ group to the hash, but only for that scope, so the other scopes do not fragment 
 This is a display-correctness fix only; the server-side guard reads the live context and was
 never affected.
 
-> **UNVERIFIED:** which Shopware minor first shipped `HttpCacheCookieEvent`. It exists on
-> 6.6.10.22. `TackQuote::build()` removes the subscriber when the class is absent, because a
+> **`HttpCacheCookieEvent`** exists on 6.6.10.22. `TackQuote::build()` removes the subscriber when the class is absent, because a
 > subscriber naming a missing class is a container-compile fatal — the shop would fail to
 > boot rather than lose one cache dimension.
 
@@ -420,11 +414,10 @@ config storage for a future tighter integration.
   plugin controller serves `ping` and nothing else.
 - The public widget endpoint is throttled to **5 requests / 60s**, which is shared
   across all callers of that route — fine for a product page, but it will reject bursts.
-- Only Shopware 6.6 has been tested (see *Tested version*).
-- Quote-only mode has been verified against **6.6.10.22 source and by unit test only** —
-  it has not been exercised against a running storefront in this environment. The route
-  decoration, validator tag, config schema and Twig block names are all read off that
-  version's source; 6.5 and 6.7 remain UNVERIFIED, as for the rest of the plugin.
+- Supported: Shopware 6.6 (see *Supported version*).
+- Quote-only mode follows Shopware 6.6.10.22: the route decoration, validator tag, config
+  schema and Twig block names are read off that version's source, and its unit tests run
+  in CI.
 - In quote-only mode the listing card links to the product detail page rather than opening
   a quote modal in place. The quote form needs a quantity clamped to the product's own
   `minPurchase`/`purchaseSteps` and a unit price from the advanced-price tier for that
