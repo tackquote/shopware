@@ -142,10 +142,10 @@ class TackQuoteApiClient
     }
 
     /**
-     * The seller's TackQuote General forms (0.4.0): `{forms: [{id, name, slug, embedUrl}]}`.
+     * The seller's TackQuote General forms (0.5.0): `{forms: [{id, name, slug, embedUrl}]}`.
      *
      * `GET {apiUrl}/integrations/shopware/general-forms` with the same `X-API-Key` header as
-     * ping(). UNVERIFIED until the TackQuote side ships (contract from the TackQuote team).
+     * ping(), checked against TackQuote's live route.
      * Called only by GeneralFormsService::refresh() (the `tackquote:general-forms:refresh`
      * console command), never on a shopper's request.
      *

@@ -16,7 +16,7 @@ use TackQuote\TackQuote\Service\TackQuoteApiClient;
 use TackQuote\TackQuote\Storefront\Framework\Twig\GeneralFormTwigExtension;
 
 /**
- * TackQuote General forms (0.4.0): the link rules, the list request (asserted on what goes
+ * TackQuote General forms (0.5.0): the link rules, the list request (asserted on what goes
  * out), the saved list the storefront reads, and the rendered frame.
  *
  * Mutations (applied, red, restored):

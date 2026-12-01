@@ -3,7 +3,7 @@
 namespace TackQuote\TackQuote\Service;
 
 /**
- * The link rules and the frame for TackQuote General forms (0.4.0).
+ * The link rules and the frame for TackQuote General forms (0.5.0).
  *
  * A General form is a form the seller builds in TackQuote (Forms) for any purpose. The
  * plugin never renders or submits one itself: it FRAMES the form's hosted page from the

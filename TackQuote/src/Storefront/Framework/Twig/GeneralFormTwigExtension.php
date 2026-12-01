@@ -11,7 +11,7 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * `{{ tackquote_form('contact-us') }}` in any storefront template (0.4.0): one of the
+ * `{{ tackquote_form('contact-us') }}` in any storefront template (0.5.0): one of the
  * seller's TackQuote General forms, framed from the TackQuote website.
  *
  * Renders only a form in the saved list (GeneralFormsService::find(), link checked again),

@@ -138,7 +138,7 @@ security-fixed floor of that line. Pin 6.6.10.7 or newer; this plugin was tested
 - **B2B quote-only mode (catalog mode)** — turns the storefront into a B2B catalog with the
   cart disabled server-side. See the dedicated section below.
 
-## TackQuote forms on your storefront (0.4.0)
+## TackQuote forms on your storefront (0.5.0)
 
 A General form is a form you build in TackQuote under Forms, for any purpose. The plugin
 shows one by framing its hosted page from the TackQuote website, which runs the form, its
@@ -154,7 +154,7 @@ Shopware, and no storefront route is added for it.
    ```
 
    It calls `GET {apiUrl}/integrations/shopware/general-forms` with the `X-API-Key` the
-   plugin's connection check uses (UNVERIFIED until the TackQuote side ships), prints each
+   plugin's connection check uses, prints each
    form with its Twig line, and saves the list in system config
    `TackQuote.config.generalForms`. A failure keeps the saved list and exits 1.
 2. Place a form in any storefront template (theme or plugin override):

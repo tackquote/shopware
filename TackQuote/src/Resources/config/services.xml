@@ -51,7 +51,7 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
-        <!-- 0.4.0: TackQuote General forms (saved list, storefront function, console refresh). -->
+        <!-- 0.5.0: TackQuote General forms (saved list, storefront function, console refresh). -->
         <service id="TackQuote\TackQuote\Service\GeneralFormsService">
             <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>

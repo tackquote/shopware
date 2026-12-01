@@ -1,4 +1,7 @@
-# 0.4.0
+# 0.5.0
+
+(Release v0.4.0 updated only the Shopware App, to 1.1.0; the plugin stayed at 0.3.0, so
+these are the plugin's first changes since 0.3.0.)
 
 * Added TackQuote forms on your storefront. A General form is a form you build in
   TackQuote under Forms, for any purpose. `{{ tackquote_form('contact-us') }}` in any

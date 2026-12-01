@@ -5,7 +5,7 @@ namespace TackQuote\TackQuote\Service;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 /**
- * The seller's TackQuote General forms, saved for the storefront (0.4.0).
+ * The seller's TackQuote General forms, saved for the storefront (0.5.0).
  *
  * refresh() asks TackQuote (TackQuoteApiClient::getGeneralForms()) and saves the cleaned
  * list in system config `TackQuote.config.generalForms` (JSON) for that sales channel (or

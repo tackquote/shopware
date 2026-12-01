@@ -10,7 +10,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use TackQuote\TackQuote\Service\GeneralFormsService;
 
 /**
- * `bin/console tackquote:general-forms:refresh [--sales-channel=<id>]` (0.4.0).
+ * `bin/console tackquote:general-forms:refresh [--sales-channel=<id>]` (0.5.0).
  *
  * Asks TackQuote for the seller's General forms and saves them for the storefront's
  * `tackquote_form()` Twig function. Run it after adding or renaming a form in TackQuote
