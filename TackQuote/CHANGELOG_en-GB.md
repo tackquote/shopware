@@ -10,7 +10,8 @@ these are the plugin's first changes since 0.3.0.)
   nothing a visitor types reaches Shopware.
 * `bin/console tackquote:general-forms:refresh [--sales-channel=<id>]` loads your forms
   from TackQuote (`GET /integrations/shopware/general-forms`, with the plugin's API key)
-  and saves them for the storefront. The storefront never asks TackQuote.
+  and saves them for the storefront. The storefront never asks TackQuote. A malformed
+  `--sales-channel` id is refused (exit 2) rather than refreshing the global list.
 * Only a link of exactly TackQuote's shape is framed, checked again on every render. The
   frame is sandboxed, lazy, sends only the origin as referrer, and grows with the form.
 * The inline height listener carries the request's CSP nonce when Shopware sets one.

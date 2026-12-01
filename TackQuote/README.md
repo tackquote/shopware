@@ -154,9 +154,10 @@ Shopware, and no storefront route is added for it.
    ```
 
    It calls `GET {apiUrl}/integrations/shopware/general-forms` with the `X-API-Key` the
-   plugin's connection check uses, prints each
-   form with its Twig line, and saves the list in system config
-   `TackQuote.config.generalForms`. A failure keeps the saved list and exits 1.
+   plugin's connection check uses, prints each form with its Twig line, and saves the list
+   in system config `TackQuote.config.generalForms`. A failure keeps the saved list and
+   exits 1. A `--sales-channel` that is not a sales channel id (32 lowercase hexadecimal
+   characters) exits 2 and refreshes nothing.
 2. Place a form in any storefront template (theme or plugin override):
    `{{ tackquote_form('contact-us') }}`.
 
@@ -169,7 +170,7 @@ Anything else renders nothing. The iframe is sandboxed
 referrer, and grows with the form through a listener that accepts only its own iframe and
 TackQuote's origin, type `tackquote:form-height`, a finite height clamped to 100 to
 10,000 px. With a storefront Content-Security-Policy, allow `frame-src https://tackquote.com`
-and the inline listener (UNVERIFIED: Shopware's storefront sends no CSP by default).
+and the inline listener. Shopware's storefront sends no CSP by default.
 
 Not included yet: a drag-and-drop **CMS element**. It needs an Administration build per
 Shopware major (webpack on 6.5/6.6, Vite on 6.7, per the 6.7.0.0 release notes), which this

@@ -112,7 +112,7 @@ class TackQuoteApiClient
                         'Accept' => 'application/json',
                     ],
                     'timeout' => 10,
-                    // Never follow a redirect with the API key on it (Fable S3).
+                    // Never follow a redirect: it would carry the API key to another address.
                     'max_redirects' => 0,
                 ]
             );
@@ -168,7 +168,7 @@ class TackQuoteApiClient
                         'Accept' => 'application/json',
                     ],
                     'timeout' => 10,
-                    // Never follow a redirect with the API key on it (Fable S3).
+                    // Never follow a redirect: it would carry the API key to another address.
                     'max_redirects' => 0,
                 ]
             );
