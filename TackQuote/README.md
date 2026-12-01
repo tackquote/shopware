@@ -16,9 +16,7 @@ This directory is build/source only. No Shopware Store listing is claimed.
 
 ## Supported version
 
-**Shopware 6.6.** The plugin is built against 6.6.10.22 (`shopware/core`,
-`shopware/administration` and `shopware/storefront`), and the storefront template it
-extends is a version-sensitive path (see below).
+**Built and tested against Shopware 6.6** (6.6.10.22: `shopware/core`, `shopware/administration` and `shopware/storefront`; the unit tests run against that version). `composer.json` also lets the plugin install on 6.5 and 6.7 (`shopware/core: ~6.5.0 || ~6.6.0 || ~6.7.0`). The storefront template it extends is a version-sensitive path (see below), so on 6.5 or 6.7 check the product page and the quote form after installing.
 
 **Composer will not let you install 6.6.10.0 – 6.6.10.6.** Shopware's own guard package
 `shopware/conflicts` (0.5.1) requires `shopware/core: >=6.6.10.7 <6.7.0.0 || >=6.7.1.0`,
@@ -96,7 +94,7 @@ security-fixed floor of that line. Pin 6.6.10.7 or newer; this plugin was tested
   > items to `description` and never set `name`, but `quote_line_items.name` is
   > `NOT NULL`, so every insert failed and `AllExceptionsFilter` surfaced a generic 400
   > "A required field is missing." That affected the generic `tack-widget.js` embeds too,
-  > not just this plugin. Fixed; verified by a live submission creating `TK-2026-001035`.
+  > not just this plugin. Fixed.
 - **The quote is denominated in the sales channel's own currency.** The controller reads
   `$context->getCurrency()->getIsoCode()` and `TackQuoteApiClient` sends it as
   `currency` when it is a plausible ISO 4217 alpha-3 code.
@@ -105,9 +103,8 @@ security-fixed floor of that line. Pin 6.6.10.7 or newer; this plugin was tested
   > API-side field is optional: what the request sends wins, then the TackQuote tenant's
   > own configured currency (Settings → Company), then USD. Storefronts that send no
   > currency are therefore unaffected, and simply inherit whatever the seller configured.
-  > Verified live on this store: an EUR sales channel produced quote `TK-2026-001047` in
-  > EUR even though that tenant is configured USD, because the sales channel's currency
-  > takes precedence.
+  > So an EUR sales channel produces EUR quotes even when the TackQuote tenant is
+  > configured in USD, because the sales channel's currency takes precedence.
 - **The browser supplies only `productId`.** Name, SKU, unit price and product URL are
   all resolved server-side from that id via the **sales-channel-scoped** product
   repository (`sales_channel.product.repository`), so a product not published to the
@@ -165,7 +162,7 @@ Anything else renders nothing. The iframe is sandboxed
 referrer, and grows with the form through a listener that accepts only its own iframe and
 TackQuote's origin, type `tackquote:form-height`, a finite height clamped to 100 to
 10,000 px. With a storefront Content-Security-Policy, allow `frame-src https://tackquote.com`
-and the inline listener. Shopware's storefront sends no CSP by default.
+and the inline listener.
 
 Not included yet: a drag-and-drop **CMS element**. It needs an Administration build per
 Shopware major (webpack on 6.5/6.6, Vite on 6.7, per the 6.7.0.0 release notes), which this
@@ -308,9 +305,8 @@ repo came to encode the same wrong assumptions as their code.
 integration depth:**
 
 The WooCommerce plugin (`wordpress/tackquote/`) authenticates
-with an **API key** against a dedicated, WooCommerce-specific controller —
-`apps/api/src/modules/integrations/woocommerce/woocommerce-plugin.controller.ts`
-(`ApiKeyGuard`-protected `POST /integrations/woocommerce/quote-requests` and
+with an **API key** against dedicated WooCommerce routes
+(`POST /integrations/woocommerce/quote-requests` and
 `POST /integrations/woocommerce/order-sync`). That flow additionally:
 
 - upserts referenced catalog products into TackQuote before creating the quote,
@@ -320,20 +316,13 @@ with an **API key** against a dedicated, WooCommerce-specific controller —
 - has a matching outbound `order-sync` endpoint so store order status can
   flow back into TackQuote's `b2b_orders` table.
 
-**No equivalent `integrations/shopware/*-plugin.controller.ts` exists in the
-API today** (verified: nothing matching `*shopware*plugin*` under `apps/api/src`).
-This plugin's `apiKey` config field is captured and stored in Shopware's system config
-for that future work, but nothing sends it anywhere yet — the storefront button
-intentionally uses the public tenant-slug endpoint instead of inventing a fake API-key
-call. To close this gap, add a `ShopwarePluginController` (mirroring the WooCommerce one)
-with:
+For Shopware, TackQuote offers two API-key routes today, and this plugin's `apiKey`
+setting is sent only to them: `GET /integrations/shopware/ping` (the connection test) and,
+from 0.5.0, `GET /integrations/shopware/general-forms` (the form list). The storefront
+button uses the public tenant-slug endpoint. Not available yet for Shopware:
 
-- `GET  /integrations/shopware/ping` — API-key connectivity check
 - `POST /integrations/shopware/quote-requests` — richer quote creation (catalog upsert + tagging)
 - `POST /integrations/shopware/order-sync` — inbound order sync from the storefront
-
-...then update `TackQuoteApiClient` to call those with the `apiKey` (via
-`X-Api-Key` header) instead of/in addition to the public widget endpoint.
 
 ## Configure
 
@@ -414,7 +403,7 @@ config storage for a future tighter integration.
   plugin controller serves `ping` and nothing else.
 - The public widget endpoint is throttled to **5 requests / 60s**, which is shared
   across all callers of that route — fine for a product page, but it will reject bursts.
-- Supported: Shopware 6.6 (see *Supported version*).
+- Built and tested against Shopware 6.6; installs on 6.5 to 6.7 (see *Supported version*).
 - Quote-only mode follows Shopware 6.6.10.22: the route decoration, validator tag, config
   schema and Twig block names are read off that version's source, and its unit tests run
   in CI.

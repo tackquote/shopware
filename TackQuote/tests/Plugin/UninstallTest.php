@@ -10,7 +10,7 @@ use Symfony\Component\DependencyInjection\Container;
 use TackQuote\TackQuote\TackQuote;
 
 /**
- * Uninstall without "keep data" removes the saved General forms list (Fable S1).
+ * Uninstall without "keep data" removes the saved General forms list.
  *
  * Mutation (applied, red, restored): skip the DELETE -> testUninstallRemovesTheSavedList.
  */
