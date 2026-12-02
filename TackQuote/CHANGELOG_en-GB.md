@@ -1,3 +1,10 @@
+# 0.5.1
+
+* Fixed: a TackQuote form on your storefront now shrinks to fit a short form, or the
+  confirmation after sending, instead of keeping its 640 px starting height. The first
+  height message from the form lifts that starting minimum; the listener's checks and its
+  100 to 10,000 px clamp are unchanged.
+
 # 0.5.0
 
 (Release v0.4.0 updated only the Shopware App, to 1.1.0; the plugin stayed at 0.3.0, so

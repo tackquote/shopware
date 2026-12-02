@@ -172,7 +172,7 @@ final class GeneralFormLinks
             . 'window.addEventListener("message",function(e){if(e.origin!==o||e.source!==f.contentWindow){return;}'
             . 'var d=e.data;if(!d||typeof d!=="object"||d.type!==%3$s){return;}var h=d.height;'
             . 'if(typeof h!=="number"||!isFinite(h)){return;}'
-            . 'f.style.height=Math.min(%5$d,Math.max(%4$d,Math.ceil(h)))+"px";});})();',
+            . 'f.style.minHeight="0";f.style.height=Math.min(%5$d,Math.max(%4$d,Math.ceil(h)))+"px";});})();',
             json_encode($id, $flags),
             json_encode($origin, $flags),
             json_encode(self::HEIGHT_MESSAGE, $flags),
