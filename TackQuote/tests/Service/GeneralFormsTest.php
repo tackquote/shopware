@@ -192,6 +192,12 @@ class GeneralFormsTest extends TestCase
             'typeof h!=="number"||!isFinite(h)', 'Math.min(10000,Math.max(100,'] as $needle) {
             static::assertStringContainsString($needle, $html);
         }
+        // The 640 px starting min-height is lifted by the first valid height message, after
+        // every check, so a short form or its sent state can shrink below it.
+        $reset = strpos($html, 'f.style.minHeight="0";f.style.height=Math.min(10000,Math.max(100,');
+        static::assertNotFalse($reset, 'the listener lifts the starting min-height');
+        static::assertGreaterThan(strpos($html, 'typeof h!=="number"||!isFinite(h)'), $reset);
+        static::assertGreaterThan(strpos($html, 'e.source!==f.contentWindow'), $reset);
         static::assertSame('', $twig->render('missing'));
         static::assertSame('tackquote_form', $twig->getFunctions()[0]->getName());
         static::assertStringContainsString('<script>', $html, 'no nonce attribute without a request nonce');
