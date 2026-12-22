@@ -34,8 +34,17 @@
             <name>apiKey</name>
             <label>TackQuote API key</label>
             <label lang="de-DE">TackQuote API-Schlüssel</label>
-            <helpText>Create under TackQuote → Settings → Developer → API Keys. Not required for the storefront quote button today (that endpoint is tenant-slug scoped, not API-key authenticated) — reserved for a future dedicated Shopware plugin endpoint (order sync / catalog push). See this plugin's README for details.</helpText>
-            <helpText lang="de-DE">Aktuell nicht für den Angebots-Button erforderlich. Reserviert für zukünftige Auftragssynchronisierung.</helpText>
+            <helpText>Create under TackQuote → Settings → Developer → API Keys, with the quotes:write and orders:write scopes. With a key, quote requests go to TackQuote's Shopware route (the quote is marked as coming from Shopware and the buyer gets a portal link) and orders are sent to TackQuote. Without one, the quote button still works through the tenant slug.</helpText>
+            <helpText lang="de-DE">Unter TackQuote → Einstellungen → Entwickler → API-Schlüssel erstellen (Berechtigungen quotes:write und orders:write). Mit Schlüssel laufen Angebotsanfragen über die Shopware-Route von TackQuote und Bestellungen werden an TackQuote gesendet. Ohne Schlüssel funktioniert der Angebots-Button weiter über den Mandanten-Slug.</helpText>
+        </input-field>
+
+        <input-field type="bool">
+            <name>syncOrders</name>
+            <label>Send orders to TackQuote</label>
+            <label lang="de-DE">Bestellungen an TackQuote senden</label>
+            <defaultValue>true</defaultValue>
+            <helpText>Sends each order to TackQuote when it is placed and again when its payment is marked paid. Needs the API key above. A TackQuote outage never blocks a checkout.</helpText>
+            <helpText lang="de-DE">Sendet jede Bestellung beim Abschluss und erneut, wenn die Zahlung als bezahlt markiert wird. Benötigt den API-Schlüssel. Ein Ausfall von TackQuote blockiert nie den Checkout.</helpText>
         </input-field>
     </card>
 

@@ -97,6 +97,9 @@ class QuoteRequestController extends StorefrontController
                 ['productId' => $product->getId()],
                 UrlGeneratorInterface::ABSOLUTE_URL
             ),
+            // 0.6.0: lets TackQuote link the line to this product (API-key route only; the
+            // client drops it before the public widget endpoint).
+            'productId' => $product->getId(),
         ]];
 
         $message = trim((string) $request->request->get('message', ''));
@@ -116,6 +119,8 @@ class QuoteRequestController extends StorefrontController
             return new JsonResponse([
                 'success' => true,
                 'quoteNumber' => $result['quoteNumber'] ?? null,
+                // 0.6.0, API-key route only: the buyer's portal sign-in link.
+                'portalUrl' => $result['portalUrl'] ?? null,
             ]);
         } catch (\InvalidArgumentException $e) {
             return new JsonResponse(['success' => false, 'message' => $e->getMessage()], 422);

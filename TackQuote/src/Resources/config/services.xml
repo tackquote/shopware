@@ -68,6 +68,15 @@
             <tag name="console.command"/>
         </service>
 
+        <!-- 0.6.0: pushes placed and paid orders to TackQuote (needs the API key). -->
+        <service id="TackQuote\TackQuote\Subscriber\OrderSyncSubscriber">
+            <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="order.repository"/>
+            <argument type="service" id="logger"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+
         <service id="TackQuote\TackQuote\Storefront\Controller\QuoteRequestController"
                  public="true">
             <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
