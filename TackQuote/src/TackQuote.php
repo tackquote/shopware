@@ -5,11 +5,16 @@ namespace TackQuote\TackQuote;
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheCookieEvent;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Plugin;
+use Shopware\Core\Framework\Plugin\Context\ActivateContext;
+use Shopware\Core\Framework\Plugin\Context\DeactivateContext;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use TackQuote\TackQuote\Framework\Adapter\Cache\QuoteOnlyCacheCookieSubscriber;
+use TackQuote\TackQuote\Service\TackQuoteApiClient;
 
 /**
  * TackQuote Shopware 6 companion plugin.
@@ -58,6 +63,8 @@ class TackQuote extends Plugin
      */
     public function uninstall(UninstallContext $uninstallContext): void
     {
+        // Lane n10 G2: before the saved API key goes away with the plugin's settings.
+        $this->sendLifecycle('uninstalled');
         parent::uninstall($uninstallContext);
         if ($uninstallContext->keepUserData()) {
             return;
@@ -69,5 +76,52 @@ class TackQuote extends Plugin
                 ['key' => 'TackQuote.config.generalForms']
             );
         }
+    }
+
+    /**
+     * Lane n10 G2. Shopware calls activate() and deactivate() BEFORE the state changes
+     * (developer.shopware.com, "Plugin lifecycle"), so TackQuote hears about it either way.
+     */
+    public function activate(ActivateContext $activateContext): void
+    {
+        $this->sendLifecycle('activated');
+        parent::activate($activateContext);
+    }
+
+    public function deactivate(DeactivateContext $deactivateContext): void
+    {
+        $this->sendLifecycle('deactivated');
+        parent::deactivate($deactivateContext);
+    }
+
+    /**
+     * Built from core services, not from this plugin's own: while the plugin is inactive
+     * its services.xml is not in the container. Never throws; skipped when either service
+     * is missing.
+     */
+    private function sendLifecycle(string $event): void
+    {
+        $container = $this->container;
+        if ($container === null || !$container->has(HttpClientInterface::class) || !$container->has(SystemConfigService::class)) {
+            return;
+        }
+        try {
+            $http = $container->get(HttpClientInterface::class);
+            $config = $container->get(SystemConfigService::class);
+            if ($http instanceof HttpClientInterface && $config instanceof SystemConfigService) {
+                (new TackQuoteApiClient($http, $config))->notifyLifecycle($event, self::pluginVersion());
+            }
+        } catch (\Throwable) {
+            // A lifecycle notice must never stop the merchant changing the plugin.
+        }
+    }
+
+    /** This plugin's version from its own composer.json, or null. */
+    private static function pluginVersion(): ?string
+    {
+        $raw = @file_get_contents(\dirname(__DIR__) . '/composer.json');
+        $data = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($data) && isset($data['version']) && is_string($data['version']) ? $data['version'] : null;
     }
 }

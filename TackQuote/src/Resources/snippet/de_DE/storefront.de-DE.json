@@ -16,7 +16,8 @@
       "genericError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
       "networkError": "Der Angebotsdienst ist nicht erreichbar. Bitte versuchen Sie es erneut.",
       "requiredFields": "Vorname und E-Mail-Adresse sind erforderlich.",
-      "productUnavailable": "Für dieses Produkt kann kein Angebot angefordert werden."
+      "productUnavailable": "Für dieses Produkt kann kein Angebot angefordert werden.",
+      "unavailable": "Ihre Angebotsanfrage konnte gerade nicht gesendet werden. Bitte versuchen Sie es später erneut oder wenden Sie sich an den Shop."
     },
     "button": {
       "label": "Angebot anfordern"

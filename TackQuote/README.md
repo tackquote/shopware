@@ -316,13 +316,22 @@ with an **API key** against dedicated WooCommerce routes
 - has a matching outbound `order-sync` endpoint so store order status can
   flow back into TackQuote's `b2b_orders` table.
 
-For Shopware, TackQuote offers two API-key routes today, and this plugin's `apiKey`
-setting is sent only to them: `GET /integrations/shopware/ping` (the connection test) and,
-from 0.5.0, `GET /integrations/shopware/general-forms` (the form list). The storefront
-button uses the public tenant-slug endpoint. Not available yet for Shopware:
+For Shopware, TackQuote offers these API-key routes, and this plugin's `apiKey` setting is
+sent only to them:
 
-- `POST /integrations/shopware/quote-requests` — richer quote creation (catalog upsert + tagging)
-- `POST /integrations/shopware/order-sync` — inbound order sync from the storefront
+- `GET /integrations/shopware/ping`: the connection test.
+- `GET /integrations/shopware/general-forms` (0.5.0): the form list.
+- `POST /integrations/shopware/quote-requests` (0.6.0): a storefront quote request. The quote
+  is marked as coming from Shopware, the buyer is registered under your TackQuote buyer
+  settings, the product is linked to your TackQuote catalogue, and the shopper gets a
+  portal link. Needs the `quotes:write` scope. If the key is missing, wrong, or the
+  TackQuote server is older than this route (HTTP 401, 403 or 404), the request goes to the
+  public tenant-slug endpoint instead, as before 0.6.0.
+- `POST /integrations/shopware/order-sync` (0.6.0): each order is sent when it is placed
+  and again when its payment is marked paid (setting "Send orders to TackQuote", on by
+  default, needs the `orders:write` scope). The status sent is the payment state's
+  technical name; TackQuote treats only `paid` as paid. A failed send is logged and never
+  blocks the checkout.
 
 ## Configure
 
@@ -331,8 +340,9 @@ Shopware Admin → **Extensions → My extensions → TackQuote → Configure**:
 | Setting | Purpose |
 |---|---|
 | API base URL | Default `https://api.tackquote.com/v1`. Use `http://localhost:3001/v1` for local dev (or the API's container hostname when Shopware runs in Docker). |
-| Tenant slug | Your TackQuote workspace slug (e.g. `demo`). **Required** — with no slug the client throws and the button cannot submit. |
-| API key | From TackQuote → Settings → Developer → API Keys. Sent as `X-API-Key` on the connection test (`GET /integrations/shopware/ping`), and NOT on quote submission — see the note below. |
+| Tenant slug | Your TackQuote workspace slug (e.g. `demo`). Required when no API key is set: the public quote endpoint is addressed by slug. With a working API key it is only the fallback. |
+| API key | From TackQuote → Settings → Developer → API Keys (scopes `quotes:write`, `orders:write`). Sent as `X-API-Key` on the connection test, the form list, quote requests and order sync (0.6.0) — see the note below. |
+| Send orders to TackQuote | 0.6.0. Sends each order when it is placed and when its payment is marked paid. Default on; does nothing without an API key. |
 | Show "Request a Quote" button | Toggles the storefront button. Default on. |
 | Button label | Default `Request a Quote`. |
 | Run this storefront as a quote-only B2B catalog | Master switch for quote-only mode. Default **off**. |

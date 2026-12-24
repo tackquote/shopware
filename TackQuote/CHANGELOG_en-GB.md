@@ -1,3 +1,22 @@
+# 0.6.0
+
+* Added: with an API key, a storefront quote request goes to TackQuote's Shopware route
+  (`POST /integrations/shopware/quote-requests`). The quote is marked as coming from
+  Shopware, the buyer is registered under your TackQuote buyer settings, the product is
+  linked to your TackQuote catalogue, and the response carries the buyer's portal link.
+  Without a key, or against a TackQuote server older than the route, the request uses the
+  public tenant-slug endpoint as before.
+* Added: orders are sent to TackQuote (`POST /integrations/shopware/order-sync`) when they
+  are placed and when their payment is marked paid. New setting "Send orders to TackQuote"
+  (on by default; needs the API key). A TackQuote outage never blocks a checkout.
+* Changed: when a quote request fails, the shopper sees one fixed line ("We could not send
+  your quote request right now..."). TackQuote's own message is shown only when it names a
+  field the shopper can fix (HTTP 400 or 422); key, plan and server messages stay out of the
+  storefront.
+* Added: activating, deactivating and uninstalling the plugin tell TackQuote
+  (`POST /integrations/shopware/plugin-lifecycle`, 3 s, only when TackQuote's ping lists
+  `lifecycle`). A slow or older TackQuote never blocks the action.
+
 # 0.5.1
 
 * Fixed: a TackQuote form on your storefront now shrinks to fit a short form, or the

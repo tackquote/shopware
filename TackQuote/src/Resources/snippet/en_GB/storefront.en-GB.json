@@ -16,7 +16,8 @@
       "genericError": "Something went wrong. Please try again.",
       "networkError": "Could not reach the quote service. Please try again.",
       "requiredFields": "First name and email are required.",
-      "productUnavailable": "This product is not available for quoting."
+      "productUnavailable": "This product is not available for quoting.",
+      "unavailable": "We could not send your quote request right now. Please try again later or contact the store."
     },
     "button": {
       "label": "Request a Quote"
