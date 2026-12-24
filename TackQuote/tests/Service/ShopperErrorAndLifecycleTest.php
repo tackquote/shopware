@@ -118,7 +118,8 @@ class ShopperErrorAndLifecycleTest extends TestCase
         static::assertCount(2, $this->sent);
         static::assertSame('POST', $this->sent[1]['method']);
         static::assertSame(['event' => 'deactivated', 'pluginVersion' => '0.6.0'], $this->sent[1]['body']);
-        static::assertSame(3, $this->sent[1]['timeout']);
+        // Symfony HttpClient normalises the timeout option to a float before the mock sees it.
+        static::assertSame(3.0, (float) $this->sent[1]['timeout']);
         static::assertSame(0, $this->sent[1]['max_redirects']);
     }
 
