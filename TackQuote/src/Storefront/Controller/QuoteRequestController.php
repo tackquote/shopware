@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use TackQuote\TackQuote\Service\QuoteRequestRejectedException;
 use TackQuote\TackQuote\Service\TackQuoteApiClient;
 
 /**
@@ -124,8 +125,17 @@ class QuoteRequestController extends StorefrontController
             ]);
         } catch (\InvalidArgumentException $e) {
             return new JsonResponse(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (QuoteRequestRejectedException $e) {
+            // Lane n10 G4: TackQuote's own text only for 400/422 (a field the shopper can
+            // fix); every other failure shows one fixed translated line.
+            $shopperMessage = $e->shopperMessage();
+
+            return $shopperMessage !== null
+                ? new JsonResponse(['success' => false, 'message' => $shopperMessage], 422)
+                : new JsonResponse(['success' => false, 'message' => $this->trans('tackQuote.message.unavailable')], 502);
         } catch (\Throwable $e) {
-            return new JsonResponse(['success' => false, 'message' => $e->getMessage()], 502);
+            // Configuration gaps and anything unexpected: the fixed line, never the text.
+            return new JsonResponse(['success' => false, 'message' => $this->trans('tackQuote.message.unavailable')], 502);
         }
     }
 

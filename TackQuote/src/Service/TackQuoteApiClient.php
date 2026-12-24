@@ -279,7 +279,7 @@ class TackQuoteApiClient
             $data = is_array($data) ? $data : [];
         } catch (TransportExceptionInterface $e) {
             $this->logger?->error('TackQuote quote-request transport error', ['exception' => $e->getMessage()]);
-            throw new \RuntimeException('Could not reach TackQuote. Please try again shortly.', 0, $e);
+            throw new QuoteRequestRejectedException('Could not reach TackQuote. Please try again shortly.', 0, $e);
         }
 
         if ($status === 404 || $status === 401 || $status === 403) {
@@ -289,12 +289,12 @@ class TackQuoteApiClient
         }
         if ($status >= 400) {
             $this->logger?->warning('TackQuote quote-request rejected', ['status' => $status]);
-            throw new \RuntimeException('TackQuote rejected the quote request.');
+            throw new QuoteRequestRejectedException(self::serverMessage($data, 'TackQuote rejected the quote request.'), $status);
         }
         $quoteNumber = isset($data['quoteNumber']) ? (string) $data['quoteNumber'] : '';
         if ($quoteNumber === '') {
             // A 2xx with no quote is not a quote: never report success for it.
-            throw new \RuntimeException('TackQuote answered without a quote number.');
+            throw new QuoteRequestRejectedException('TackQuote answered without a quote number.', 502);
         }
 
         return [
@@ -434,14 +434,76 @@ class TackQuoteApiClient
             $data = is_array($data) ? $data : [];
         } catch (TransportExceptionInterface $e) {
             $this->logger?->error('TackQuote quote-request transport error', ['exception' => $e->getMessage()]);
-            throw new \RuntimeException('Could not reach TackQuote. Please try again shortly.', 0, $e);
+            throw new QuoteRequestRejectedException('Could not reach TackQuote. Please try again shortly.', 0, $e);
         }
 
         if ($status >= 400 || ($data['success'] ?? null) === false) {
             $this->logger?->warning('TackQuote quote-request rejected', ['status' => $status, 'response' => $data]);
-            throw new \RuntimeException((string) ($data['message'] ?? 'TackQuote rejected the quote request.'));
+            // A 2xx carrying success:false is a refusal TackQuote worded for the shopper.
+            throw new QuoteRequestRejectedException(
+                self::serverMessage($data, 'TackQuote rejected the quote request.'),
+                $status >= 400 ? $status : 422
+            );
         }
 
         return $data;
+    }
+
+    /** The events `POST /integrations/shopware/plugin-lifecycle` accepts. */
+    public const LIFECYCLE_EVENTS = ['installed', 'activated', 'deactivated', 'uninstalled'];
+
+    /**
+     * Tell TackQuote the plugin was activated, deactivated or uninstalled (lane n10 G2):
+     * `POST {apiUrl}/integrations/shopware/plugin-lifecycle` with `{event, pluginVersion?}`.
+     * Sent only when the ping's `capabilities` lists `lifecycle` (an older TackQuote has no
+     * such route), 3 s per call, no redirects, never throws: a slow or older TackQuote must
+     * never stop a merchant changing the plugin.
+     */
+    public function notifyLifecycle(string $event, ?string $pluginVersion = null, ?string $salesChannelId = null): bool
+    {
+        $apiKey = $this->getApiKey($salesChannelId);
+        if ($apiKey === null || !in_array($event, self::LIFECYCLE_EVENTS, true)) {
+            return false;
+        }
+        $base = $this->getApiUrl($salesChannelId);
+        $options = [
+            'headers' => ['X-API-Key' => $apiKey, 'Accept' => 'application/json'],
+            'timeout' => 3,
+            'max_duration' => 3,
+            'max_redirects' => 0,
+        ];
+
+        try {
+            $ping = $this->httpClient->request('GET', $base . '/integrations/shopware/ping', $options);
+            if ($ping->getStatusCode() >= 300) {
+                return false;
+            }
+            $capabilities = $ping->toArray(false)['capabilities'] ?? null;
+            if (!is_array($capabilities) || !in_array('lifecycle', $capabilities, true)) {
+                return false;
+            }
+            $body = ['event' => $event];
+            if ($pluginVersion !== null && $pluginVersion !== '') {
+                $body['pluginVersion'] = $pluginVersion;
+            }
+            $response = $this->httpClient->request('POST', $base . '/integrations/shopware/plugin-lifecycle', $options + ['json' => $body]);
+
+            return $response->getStatusCode() < 300;
+        } catch (\Throwable $e) {
+            $this->logger?->info('TackQuote lifecycle notice not sent', ['event' => $event, 'exception' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /** TackQuote's `message` (a string or a list of strings), or the fallback. */
+    private static function serverMessage(array $data, string $fallback): string
+    {
+        $message = $data['message'] ?? null;
+        if (is_array($message)) {
+            $message = implode(', ', array_filter($message, 'is_string'));
+        }
+
+        return is_string($message) && trim($message) !== '' ? $message : $fallback;
     }
 }

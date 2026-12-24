@@ -9,6 +9,13 @@
 * Added: orders are sent to TackQuote (`POST /integrations/shopware/order-sync`) when they
   are placed and when their payment is marked paid. New setting "Send orders to TackQuote"
   (on by default; needs the API key). A TackQuote outage never blocks a checkout.
+* Changed: when a quote request fails, the shopper sees one fixed line ("We could not send
+  your quote request right now..."). TackQuote's own message is shown only when it names a
+  field the shopper can fix (HTTP 400 or 422); key, plan and server messages stay out of the
+  storefront.
+* Added: activating, deactivating and uninstalling the plugin tell TackQuote
+  (`POST /integrations/shopware/plugin-lifecycle`, 3 s, only when TackQuote's ping lists
+  `lifecycle`). A slow or older TackQuote never blocks the action.
 
 # 0.5.1
 
