@@ -87,7 +87,8 @@ class QuoteOnlyModeService
      */
     public function isExemptOperator(SalesChannelContext $context): bool
     {
-        if ($context->getImitatingUserId() !== null) {
+        // Shopware 6.5 has no "log in as customer" and no such method.
+        if (method_exists($context, 'getImitatingUserId') && $context->getImitatingUserId() !== null) {
             return true;
         }
 
