@@ -188,7 +188,8 @@
                 words.textContent = line.quantity + ' × ' + line.name;
                 const remove = document.createElement('button');
                 remove.type = 'button';
-                remove.className = 'btn btn-link btn-sm';
+                // Beside a long name the button must keep its width, or the theme cuts its label to "Remo...".
+                remove.className = 'btn btn-link btn-sm flex-shrink-0';
                 remove.textContent = box.getAttribute('data-remove');
                 remove.setAttribute('aria-label', box.getAttribute('data-remove') + ': ' + line.name);
                 remove.addEventListener('click', function () {
