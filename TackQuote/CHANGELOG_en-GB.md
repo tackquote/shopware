@@ -1,4 +1,4 @@
-# Unreleased
+# 0.7.0
 
 * Added: a size and color grid on products with 2 to 500 variants. Shoppers type a quantity
   for each variant and add them all to the cart, or ask for one quote for them, in one step.
