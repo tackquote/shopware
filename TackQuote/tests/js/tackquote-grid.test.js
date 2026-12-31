@@ -7,8 +7,10 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 
 let refreshed = 0;
 global.window = {
@@ -79,4 +81,48 @@ test('theme colors are used only where they can be read', () => {
     const pale = api.palette({ page: white, text: [230, 230, 230, 1], fill: [250, 240, 100, 1], words: white });
     assert.deepEqual([pale.text, pale.accent], [[0, 0, 0, 1], [0, 0, 0, 1]]);
     assert.equal(api.palette({ page: [10, 10, 10, 1] }).dark, true);
+});
+
+test('the page gives the shared grid everything it calls', async () => {
+    const js = (file) => fs.readFileSync(path.join(__dirname, '../../src/Resources/public', file), 'utf8');
+    const called = [...new Set([...js('option-grid.js').matchAll(/\bctx\.(\w+)\(/g)].map((m) => m[1]))];
+    assert.ok(called.includes('canCart') && called.includes('quote'), 'the names were read');
+
+    let given = null;
+    const host = {
+        getAttribute: (name) => name,
+        setAttribute() {},
+        style: { setProperty() {} },
+        parentElement: null,
+        remove() {
+            throw new Error('the grid was taken off the page');
+        },
+    };
+    const node = {
+        addEventListener() {},
+        appendChild() {},
+        classList: { toggle() {} },
+        closest: () => node,
+        getAttribute: () => '',
+        querySelector: () => node,
+    };
+    const window = {
+        TackQuoteOptionGrid: { mount: (_, ctx) => (given = ctx) },
+        getComputedStyle: () => ({ backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)' }),
+    };
+    const document = {
+        readyState: 'complete',
+        documentElement: { lang: 'en-GB' },
+        querySelectorAll: () => [host],
+        querySelector: () => node,
+    };
+    const answer = { status: 'ok', grid: { name: 'Tee' }, text: {}, decimals: 2, cart: true };
+    const fetch = async () => ({ ok: true, status: 200, json: async () => answer });
+    window.fetch = fetch;
+    vm.runInNewContext(js('tackquote-grid.js'), { window, document, fetch, URLSearchParams, FormData, Intl });
+    for (let i = 0; i < 20 && !given; i++) await new Promise((done) => setTimeout(done, 5));
+    assert.ok(given, 'the grid was drawn');
+    // `swatchOf` may be left out; the shared grid asks first.
+    const missing = [...called, 'openQuote'].filter((name) => typeof given[name] !== 'function');
+    assert.deepEqual(missing, ['swatchOf']);
 });
