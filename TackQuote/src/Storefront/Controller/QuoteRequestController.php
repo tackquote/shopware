@@ -11,6 +11,9 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use TackQuote\TackQuote\Grid\GridLines;
+use TackQuote\TackQuote\Grid\OptionGridService;
+use TackQuote\TackQuote\Service\CombinedQuantityPricing;
 use TackQuote\TackQuote\Service\QuoteRequestRejectedException;
 use TackQuote\TackQuote\Service\TackQuoteApiClient;
 
@@ -31,7 +34,8 @@ use TackQuote\TackQuote\Service\TackQuoteApiClient;
  * "Enormous Copper Car" at 0.01, or with a productUrl pointing anywhere they liked.
  * Nothing downstream re-checked the price — the API stores what it is given.
  *
- * So the only product input accepted now is `productId`, and every commercial fact
+ * So the only product input accepted now is `productId` (or, from the size grid, `lines`
+ * of product ids and quantities), and every commercial fact
  * is resolved server-side from that id through the sales-channel-scoped product
  * repository, which applies this channel's rules, tax and currency. An unknown or
  * unavailable id is rejected rather than quoted.
@@ -42,6 +46,7 @@ class QuoteRequestController extends StorefrontController
     public function __construct(
         private readonly TackQuoteApiClient $apiClient,
         private readonly SalesChannelRepository $productRepository,
+        private readonly ?CombinedQuantityPricing $pricing = null,
     ) {
     }
 
@@ -68,9 +73,16 @@ class QuoteRequestController extends StorefrontController
             ], 422);
         }
 
-        $product = $this->loadProduct((string) $request->request->get('productId', ''), $context);
+        // The size grid asks for several variants at once; the plain button for one product.
+        $posted = (string) $request->request->get('lines', '');
+        $lines = $posted === ''
+            ? [(string) $request->request->get('productId', '') => (int) $request->request->get('quantity', 1)]
+            : GridLines::parse($posted);
+        $items = $lines === null || $lines === [] || \count($lines) > OptionGridService::MAX_LINES
+            ? null
+            : $this->items($lines, $context);
 
-        if ($product === null) {
+        if ($items === null) {
             return new JsonResponse([
                 'success' => false,
                 'message' => $this->trans('tackQuote.message.productUnavailable'),
@@ -84,24 +96,6 @@ class QuoteRequestController extends StorefrontController
             'company' => trim((string) $request->request->get('company', '')),
             'phone' => trim((string) $request->request->get('phone', '')),
         ];
-
-        $quantity = $this->resolveQuantity((int) $request->request->get('quantity', 1), $product);
-
-        $items = [[
-            // All four resolved from $product, never from the request body.
-            'name' => (string) ($product->getTranslation('name') ?? $product->getName() ?? ''),
-            'sku' => (string) $product->getProductNumber(),
-            'quantity' => $quantity,
-            'unitPrice' => $this->resolveUnitPrice($product, $quantity),
-            'productUrl' => $this->generateUrl(
-                'frontend.detail.page',
-                ['productId' => $product->getId()],
-                UrlGeneratorInterface::ABSOLUTE_URL
-            ),
-            // 0.6.0: lets TackQuote link the line to this product (API-key route only; the
-            // client drops it before the public widget endpoint).
-            'productId' => $product->getId(),
-        ]];
 
         $message = trim((string) $request->request->get('message', ''));
 
@@ -137,6 +131,54 @@ class QuoteRequestController extends StorefrontController
             // Configuration gaps and anything unexpected: the fixed line, never the text.
             return new JsonResponse(['success' => false, 'message' => $this->trans('tackQuote.message.unavailable')], 502);
         }
+    }
+
+    /**
+     * The quote's lines, or null when one of the products cannot be quoted here.
+     *
+     * @param array<string, int> $lines Product id => units.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private function items(array $lines, SalesChannelContext $context): ?array
+    {
+        $chosen = [];
+        $together = [];
+        foreach ($lines as $id => $requested) {
+            $product = $this->loadProduct((string) $id, $context);
+            if ($product === null) {
+                return null;
+            }
+            $quantity = $this->resolveQuantity($requested, $product);
+            $chosen[] = [$product, $quantity];
+            $family = $product->getParentId() ?? $product->getId();
+            $together[$family] = ($together[$family] ?? 0) + $quantity;
+        }
+
+        $combine = $this->pricing?->isEnabled($context->getSalesChannelId()) ?? false;
+        $items = [];
+        foreach ($chosen as [$product, $quantity]) {
+            $items[] = [
+                // All four resolved from $product, never from the request body.
+                'name' => (string) ($product->getTranslation('name') ?? $product->getName() ?? ''),
+                'sku' => (string) $product->getProductNumber(),
+                'quantity' => $quantity,
+                // The price the cart would charge, with the seller's switch on as with it off.
+                'unitPrice' => $combine
+                    ? CombinedQuantityPricing::combinedPriceAt($product, $quantity, $together[$product->getParentId() ?? $product->getId()])->getUnitPrice()
+                    : $this->resolveUnitPrice($product, $quantity),
+                'productUrl' => $this->generateUrl(
+                    'frontend.detail.page',
+                    ['productId' => $product->getId()],
+                    UrlGeneratorInterface::ABSOLUTE_URL
+                ),
+                // 0.6.0: lets TackQuote link the line to this product (API-key route only; the
+                // client drops it before the public widget endpoint).
+                'productId' => $product->getId(),
+            ];
+        }
+
+        return $items;
     }
 
     /**

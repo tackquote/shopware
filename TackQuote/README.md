@@ -168,6 +168,40 @@ Not included yet: a drag-and-drop **CMS element**. It needs an Administration bu
 Shopware major (webpack on 6.5/6.6, Vite on 6.7, per the 6.7.0.0 release notes), which this
 single 6.5–6.7 package cannot carry.
 
+## Size and color grid
+
+Off by default. On a product with 2 to 500 variants it shows one quantity box for each
+variant below the normal product form, which always stays. Shoppers add everything to the
+cart, or open the quote form for everything they typed.
+
+- **Layout and quantity rules** come from TackQuote
+  (`POST /storefront-pricing/option-grid`, with the API key, and only when TackQuote's ping
+  lists `option_grid`). The request holds the product's options, each variant's id, name,
+  SKU and quantities, and the currency. No shopper data is sent.
+- **Prices** come from Shopware. The typed quantities are put into a copy of the cart and
+  Shopware calculates it; nothing is stored. So currency, net or gross display, customer
+  rules, promotions on a line and minimum, maximum and step quantities are your shop's own.
+  TackQuote prices are not used in this cart.
+- **Text** is in the snippets `tackQuote.grid.*` (English and German).
+- `src/Resources/public/option-grid.js` is shared with TackQuote's other storefronts and is
+  an unchanged copy; a test checks its hash. The shop's side is `tackquote-grid.js`. Both
+  are copied to `public/bundles/tackquote` when the plugin is activated or updated, or by
+  `bin/console assets:install`.
+
+### Counting variants together
+
+Shopware picks an advanced price by the quantity of one cart line. "Count all variants of a
+product together toward its advanced prices" uses the total of all variants of the same
+product instead. It changes what the shop charges, so it is off by default, and it works in
+the whole cart whether or not the grid is on. These lines keep Shopware's own price:
+
+- products inside bundles or other containers, prices set by hand, order edits and prices set
+  by an app. Their units are not counted either;
+- a line that would become more expensive;
+- a variant without advanced prices. Its units do count for the other variants.
+
+A variant with its own advanced prices uses its own steps with the shared total.
+
 ## B2B quote-only mode
 
 Turns the whole storefront into a B2B catalog: no "Add to cart", customers request a
@@ -294,8 +328,9 @@ never affected.
 vendor/bin/phpunit -c custom/plugins/TackQuote/phpunit.xml.dist
 ```
 
-65 tests / 116 assertions. No kernel, database or network — mocks plus
-`MockHttpClient`, so the suite runs in ~0.03s. `failOnWarning`, `failOnNotice`,
+No kernel, database or network: mocks plus `MockHttpClient`. The cart tests run Shopware's own
+product processor and price calculators. The grid's browser code has its own test:
+`node TackQuote/tests/js/tackquote-grid.test.js`. `failOnWarning`, `failOnNotice`,
 `failOnRisky` and `failOnDeprecation` are all enabled. The API-client tests assert on
 the **outgoing request** (method, URL, JSON body), not on a canned response — per
 `CLAUDE.md`, tests that only check a mocked response are how 20+ connectors in this
@@ -345,6 +380,9 @@ Shopware Admin → **Extensions → My extensions → TackQuote → Configure**:
 | Send orders to TackQuote | 0.6.0. Sends each order when it is placed and when its payment is marked paid. Default on; does nothing without an API key. |
 | Show "Request a Quote" button | Toggles the storefront button. Default on. |
 | Button label | Default `Request a Quote`. |
+| Show a grid of sizes and colors on products with variants | Default **off**. Needs the API key. |
+| Show prices in the grid to visitors who are not signed in | Default on. Off shows visitors no price in the grid. |
+| Count all variants of a product together toward its advanced prices | Default **off**. Changes what the shop charges. |
 | Run this storefront as a quote-only B2B catalog | Master switch for quote-only mode. Default **off**. |
 | Applies to | `everyone` / `guests` / `groups`. Default `everyone`. |
 | Customer groups | Only read when *Applies to* is `groups`. Empty + `groups` means quote-only matches nobody. |
