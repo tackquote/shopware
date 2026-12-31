@@ -124,7 +124,7 @@ class OptionGridServiceTest extends ShopwareCartTestCase
 
     public function testAnOlderServerIsNeverAskedForAGrid(): void
     {
-        foreach ([['ok' => true], ['ok' => true, 'capabilities' => ['lifecycle']], null] as $ping) {
+        foreach ([['ok' => true], ['ok' => true, 'capabilities' => ['lifecycle']], ['ok' => true, 'capabilities' => ['option_grid_needs_key']], null] as $ping) {
             $this->ping = $ping;
             $this->asked = [];
             $this->cache->clear();

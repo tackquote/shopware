@@ -34,8 +34,8 @@
             <name>apiKey</name>
             <label>TackQuote API key</label>
             <label lang="de-DE">TackQuote API-Schlüssel</label>
-            <helpText>Create under TackQuote → Settings → Developer → API Keys, with the quotes:write and orders:write scopes. With a key, quote requests go to TackQuote's Shopware route (the quote is marked as coming from Shopware and the buyer gets a portal link) and orders are sent to TackQuote. Without one, the quote button still works through the tenant slug.</helpText>
-            <helpText lang="de-DE">Unter TackQuote → Einstellungen → Entwickler → API-Schlüssel erstellen (Berechtigungen quotes:write und orders:write). Mit Schlüssel laufen Angebotsanfragen über die Shopware-Route von TackQuote und Bestellungen werden an TackQuote gesendet. Ohne Schlüssel funktioniert der Angebots-Button weiter über den Mandanten-Slug.</helpText>
+            <helpText>Create under TackQuote → Settings → Developer → API Keys, with the permissions quotes:write, orders:write and storefront:read (the last one is for the size and color grid). The permissions of an existing key cannot be changed: create a new key, paste it here and save. With a key, quote requests go to TackQuote's Shopware route (the quote is marked as coming from Shopware and the buyer gets a portal link) and orders are sent to TackQuote. Without one, the quote button still works through the tenant slug.</helpText>
+            <helpText lang="de-DE">Unter TackQuote → Einstellungen → Entwickler → API-Schlüssel erstellen (Berechtigungen quotes:write, orders:write und storefront:read; die letzte ist für die Größen- und Farbtabelle). Die Berechtigungen eines vorhandenen Schlüssels lassen sich nicht ändern: Erstellen Sie einen neuen Schlüssel, fügen Sie ihn hier ein und speichern Sie. Mit Schlüssel laufen Angebotsanfragen über die Shopware-Route von TackQuote und Bestellungen werden an TackQuote gesendet. Ohne Schlüssel funktioniert der Angebots-Button weiter über den Mandanten-Slug.</helpText>
         </input-field>
 
         <input-field type="bool">
@@ -125,8 +125,8 @@
             <label>Show a grid of sizes and colors on products with variants</label>
             <label lang="de-DE">Tabelle mit Größen und Farben bei Produkten mit Varianten zeigen</label>
             <defaultValue>false</defaultValue>
-            <helpText>Shoppers type a quantity for each variant and add them all to the cart, or request a quote for them, in one step. It is shown below the product form for products with 2 to 500 variants. Needs a connected TackQuote account.</helpText>
-            <helpText lang="de-DE">Kunden geben für jede Variante eine Menge ein und legen alle in einem Schritt in den Warenkorb oder fordern ein Angebot dafür an. Die Tabelle steht unter dem Produktformular bei Produkten mit 2 bis 500 Varianten. Benötigt ein verbundenes TackQuote-Konto.</helpText>
+            <helpText>Shoppers type a quantity for each variant and add them all to the cart, or request a quote for them, in one step. It is shown below the product form for products with 2 to 500 variants. Needs a TackQuote API key with the permission storefront:read.</helpText>
+            <helpText lang="de-DE">Kunden geben für jede Variante eine Menge ein und legen alle in einem Schritt in den Warenkorb oder fordern ein Angebot dafür an. Die Tabelle steht unter dem Produktformular bei Produkten mit 2 bis 500 Varianten. Benötigt einen TackQuote API-Schlüssel mit der Berechtigung storefront:read.</helpText>
         </input-field>
 
         <input-field type="bool">

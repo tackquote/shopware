@@ -188,6 +188,14 @@ cart, or open the quote form for everything they typed.
   Shopware calculates it; nothing is stored. So currency, net or gross display, customer
   rules, promotions on a line and minimum, maximum and step quantities are your shop's own.
   TackQuote prices are not used in this cart.
+- **A key made before the grid** usually lacks the permission `storefront:read`. TackQuote's
+  ping then lists `option_grid_needs_key` instead of `option_grid`: the grid stays hidden,
+  everything else keeps working, and the plugin's settings page says so beside the API key.
+  The permissions of a key cannot be changed, so create a new one in TackQuote (Settings →
+  Developer → API Keys) with `quotes:write`, `orders:write` and `storefront:read`, paste it
+  into the plugin's settings and save. The page checks the key for all sales channels when it
+  is opened; a key entered for one sales channel only needs the same permissions but gets no
+  message.
 - **Text** is in the snippets `tackQuote.grid.*` (English and German).
 - `src/Resources/public/option-grid.js` is shared with TackQuote's other storefronts and is
   an unchanged copy; a test checks its hash. The shop's side is `tackquote-grid.js`. Both
@@ -382,11 +390,11 @@ Shopware Admin → **Extensions → My extensions → TackQuote → Configure**:
 |---|---|
 | API base URL | Default `https://api.tackquote.com/v1`. Use `http://localhost:3001/v1` for local dev (or the API's container hostname when Shopware runs in Docker). |
 | Tenant slug | Your TackQuote workspace slug (e.g. `demo`). Required when no API key is set: the public quote endpoint is addressed by slug. With a working API key it is only the fallback. |
-| API key | From TackQuote → Settings → Developer → API Keys (scopes `quotes:write`, `orders:write`). Sent as `X-API-Key` on the connection test, the form list, quote requests and order sync (0.6.0) — see the note below. |
+| API key | From TackQuote → Settings → Developer → API Keys (permissions `quotes:write`, `orders:write` and, for the size and color grid, `storefront:read`). Sent as `X-API-Key` on the connection test, the form list, quote requests and order sync (0.6.0) — see the note below. |
 | Send orders to TackQuote | 0.6.0. Sends each order when it is placed and when its payment is marked paid. Default on; does nothing without an API key. |
 | Show "Request a Quote" button | Toggles the storefront button. Default on. |
 | Button label | Default `Request a Quote`. |
-| Show a grid of sizes and colors on products with variants | Default **off**. Needs the API key. |
+| Show a grid of sizes and colors on products with variants | Default **off**. Needs an API key with `storefront:read`. |
 | Show prices in the grid to visitors who are not signed in | Default on. Off shows visitors no price in the grid. |
 | Count all variants of a product together toward its advanced prices | Default **off**. Changes what the shop charges. |
 | Run this storefront as a quote-only B2B catalog | Master switch for quote-only mode. Default **off**. |

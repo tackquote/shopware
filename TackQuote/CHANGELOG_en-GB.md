@@ -12,6 +12,8 @@
   get the advanced price for 10. It uses only your own advanced prices and never makes a
   line more expensive. Products inside bundles, prices set by hand and prices set by another
   app stay as they are.
+* Added: the grid needs an API key with the permission `storefront:read`. If your key does
+  not have it, the plugin's settings page tells you to create a new key and paste it.
 * Added: one quote request can hold several variants of a product.
 * Fixed: quote-only mode stopped with an error on Shopware 6.5, which has no "log in as
   customer".

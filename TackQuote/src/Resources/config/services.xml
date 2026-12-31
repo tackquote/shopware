@@ -77,6 +77,12 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
+        <!-- Says on the settings page when the size grid needs a new API key. -->
+        <service id="TackQuote\TackQuote\Subscriber\NewKeyNoticeSubscriber">
+            <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+
         <!-- Different variants of one product counting together toward its advanced prices
              (off unless the seller turns it on). Shopware's product collector is 5000 and
              its promotions are 4900: one of these must be above it, the other between. -->
