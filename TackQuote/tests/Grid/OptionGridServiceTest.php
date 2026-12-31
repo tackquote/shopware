@@ -427,7 +427,7 @@ class OptionGridServiceTest extends ShopwareCartTestCase
         self::assertSame([20.0, []], [$check['total'] ?? null, $check['problems'] ?? null]);
     }
 
-    /** Every call counts toward the seller's monthly allowance. */
+    /** A visitor's typing must not cost calls. */
     public function testTypingNeverAsksTackQuote(): void
     {
         $this->grid()->describe(self::RED, $this->context());
@@ -453,13 +453,58 @@ class OptionGridServiceTest extends ShopwareCartTestCase
         self::assertSame(20.0, $this->grid()->check(self::RED, [self::RED => 2], $this->context())['total'] ?? null);
     }
 
-    public function testAnswersAreKeptLongEnoughForASmallAllowance(): void
+    public function testHowLongAnswersAreKept(): void
     {
         $kept = (new \ReflectionClass(OptionGridService::class))->getConstants();
-        $month = 30 * 86400;
-        self::assertLessThanOrEqual(1500, $month / $kept['CAPABILITY_SECONDS']);
-        self::assertLessThanOrEqual(1500, $month / $kept['NO_CAPABILITY_SECONDS'], 'An older server is asked every half hour.');
-        self::assertLessThanOrEqual(60, $month / $kept['LAYOUT_SECONDS']);
+        self::assertSame(1800, $kept['LAYOUT_SECONDS'], 'The README says 30 minutes.');
+        self::assertSame(3600, $kept['CAPABILITY_SECONDS']);
+        self::assertSame(1800, $kept['NO_CAPABILITY_SECONDS'], 'The ping counts toward the allowance.');
+    }
+
+    public function testWithoutANewAnswerTheLastOneStays(): void
+    {
+        [$ping, $layout] = [$this->ping, $this->layout];
+        $layout['grid']['cells'][1]['min'] = 5;
+        $this->layout = $layout;
+        $first = $this->grid()->describe(self::RED, $this->context());
+        self::assertNotNull($first);
+
+        // Both answers are due and TackQuote is away, twice.
+        for ($i = 0; $i < 2; ++$i) {
+            $this->ping = $this->layout = null;
+            $this->due();
+            $this->asked = [];
+            self::assertEquals($first, $this->grid()->describe(self::RED, $this->context()));
+            self::assertCount(2, $this->asked, 'It was asked again.');
+            $check = $this->grid()->check(self::RED, [self::RED => 2], $this->context());
+            self::assertSame(['MIN_ORDER_QTY'], array_column($check['problems'] ?? [], 'code'));
+            self::assertCount(2, $this->asked, 'And not on every page.');
+        }
+
+        // Back, with another rule.
+        $layout['grid']['cells'][1]['min'] = 7;
+        [$this->ping, $this->layout] = [$ping, $layout];
+        $this->due();
+        self::assertSame(7, $this->grid()->describe(self::RED, $this->context())['grid']['cells'][1]['min'] ?? null);
+        $this->layout = null;
+        $this->due();
+        self::assertSame(7, $this->grid()->describe(self::RED, $this->context())['grid']['cells'][1]['min'] ?? null, 'The newest answer is the last one.');
+    }
+
+    public function testNoGridIsAnAnswerThatReplacesTheLast(): void
+    {
+        [$ping, $layout] = [$this->ping, $this->layout];
+        foreach (['layout' => ['status' => 'none'], 'ping' => ['ok' => true]] as $which => $no) {
+            [$this->ping, $this->layout] = [$ping, $layout];
+            $this->cache->clear();
+            self::assertNotNull($this->grid()->describe(self::RED, $this->context()));
+            $this->{$which} = $no;
+            $this->due();
+            self::assertNull($this->grid()->describe(self::RED, $this->context()));
+            $this->{$which} = null;
+            $this->due();
+            self::assertNull($this->grid()->describe(self::RED, $this->context()), 'The grid that was switched off does not come back.');
+        }
     }
 
     public function testACheckKnowsTheCartAndTheProduct(): void
@@ -505,6 +550,16 @@ class OptionGridServiceTest extends ShopwareCartTestCase
         $done = $this->grid()->add(self::RED, [self::RED => 3], $this->context());
         self::assertSame([[], [self::RED], 0], [$done['added'] ?? null, $done['refused'] ?? null, $this->adds]);
         self::assertFalse($this->grid()->describe(self::RED, $this->context())['cart'] ?? null);
+    }
+
+    /** The time to ask TackQuote again has come; its last answers are still kept. */
+    private function due(): void
+    {
+        foreach (array_keys($this->cache->getValues()) as $key) {
+            if (preg_match('/^tackquote-grid-(capability|layout)-/', (string) $key)) {
+                $this->cache->deleteItem((string) $key);
+            }
+        }
     }
 
     // ── The shop around it ──────────────────────────────────────────────────

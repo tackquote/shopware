@@ -42,16 +42,17 @@ class OptionGridService
     public const MAX_LINES = 100;
 
     /**
-     * Every call counts toward the seller's monthly allowance (10,000 on the smallest plan),
-     * so TackQuote is asked about the PRODUCT, never about what a shopper types. The layout
-     * is asked for again at once when the product changes here (it is part of the key), and
+     * TackQuote is asked about the PRODUCT, never about what a shopper types. The layout is
+     * asked for again at once when the product changes here (it is part of the key), and
      * after this time for a rule the seller changed in TackQuote.
      */
-    private const LAYOUT_SECONDS = 43200;
+    private const LAYOUT_SECONDS = 1800;
     private const CAPABILITY_SECONDS = 3600;
-    /** How long a missing answer is remembered: an older server would be asked all month. */
+    /** The ping counts toward the seller's monthly allowance: an older server would be asked all month. */
     private const NO_CAPABILITY_SECONDS = 1800;
+    /** When to try again after no answer. Until then, and for a day, the last answer is used. */
     private const NO_ANSWER_SECONDS = 300;
+    private const LAST_ANSWER_SECONDS = 86400;
 
     /** The keys the shared grid file asks for, without their `tackquote.widget.` prefix. */
     public const TEXT = [
@@ -284,15 +285,11 @@ class OptionGridService
 
     private function serverHasTheGrid(string $channel): bool
     {
-        return $this->cache->get(
-            $this->key('capability', $channel, ''),
-            function (ItemInterface $item) use ($channel): bool {
-                $has = $this->api->hasCapability(self::CAPABILITY, $channel);
-                $item->expiresAfter($has ? self::CAPABILITY_SECONDS : self::NO_CAPABILITY_SECONDS);
+        return $this->kept('capability', $channel, '', function () use ($channel): array {
+            $has = $this->api->hasCapability(self::CAPABILITY, $channel);
 
-                return $has;
-            }
-        );
+            return [$has !== null, $has, $has === true ? self::CAPABILITY_SECONDS : self::NO_CAPABILITY_SECONDS];
+        }) === true;
     }
 
     /**
@@ -304,15 +301,49 @@ class OptionGridService
      */
     private function layout(array $ask, string $channel): ?array
     {
-        return $this->cache->get(
-            $this->key('layout', $channel, json_encode($ask, \JSON_THROW_ON_ERROR)),
-            function (ItemInterface $item) use ($ask, $channel): ?array {
-                $answer = $this->rateLimit->allows('ask', $channel) ? $this->api->optionGrid($ask, $channel) : null;
-                $item->expiresAfter($answer === null ? self::NO_ANSWER_SECONDS : self::LAYOUT_SECONDS);
+        return $this->kept('layout', $channel, json_encode($ask, \JSON_THROW_ON_ERROR), function () use ($ask, $channel): array {
+            $answer = $this->rateLimit->allows('ask', $channel) ? $this->api->optionGrid($ask, $channel) : null;
 
-                return self::usableLayout($answer, array_column($ask['variants'], 'id'));
+            return [
+                $answer !== null,
+                self::usableLayout($answer, array_column($ask['variants'], 'id')),
+                $answer === null ? self::NO_ANSWER_SECONDS : self::LAYOUT_SECONDS,
+            ];
+        });
+    }
+
+    /**
+     * TackQuote's answer, asked again when it is due. When none comes, the last one stays in
+     * use. "No grid" is an answer too and replaces the last one.
+     *
+     * @param \Closure(): array{0: bool, 1: mixed, 2: int} $ask Answered, the value, seconds to keep it.
+     */
+    private function kept(string $what, string $channel, string $content, \Closure $ask): mixed
+    {
+        $last = $this->key('last-' . $what, $channel, $content);
+        $new = false;
+        [$answered, $value] = $this->cache->get(
+            $this->key($what, $channel, $content),
+            function (ItemInterface $item) use ($ask, &$new): array {
+                [$answered, $value, $seconds] = $ask();
+                $item->expiresAfter($seconds);
+                $new = $answered;
+
+                return [$answered, $value];
             }
         );
+        if ($new) {
+            $this->cache->delete($last);
+        }
+        if ($answered && !$new) {
+            return $value;
+        }
+
+        return $this->cache->get($last, static function (ItemInterface $item) use ($value): mixed {
+            $item->expiresAfter(self::LAST_ANSWER_SECONDS);
+
+            return $value;
+        });
     }
 
     private function key(string $what, string $channel, string $content): string

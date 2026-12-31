@@ -498,19 +498,22 @@ class TackQuoteApiClient
 
     /**
      * Whether this TackQuote server and account offer a feature: ping's `capabilities`
-     * (absent on older servers and when the account has lapsed).
+     * (absent on older servers and when the account has lapsed). Null when it did not answer.
      */
-    public function hasCapability(string $capability, ?string $salesChannelId = null): bool
+    public function hasCapability(string $capability, ?string $salesChannelId = null): ?bool
     {
         $answer = $this->storefrontCall('GET', '/integrations/shopware/ping', [], $salesChannelId);
+        if ($answer === null) {
+            return null;
+        }
 
         return is_array($answer['capabilities'] ?? null) && in_array($capability, $answer['capabilities'], true);
     }
 
     /**
      * How a product's variants lie in the size grid and the seller's quantity rules for them.
-     * The route also takes typed `lines`; they are never sent, because every call counts
-     * toward the seller's monthly allowance and the layout already holds the rules.
+     * The route also takes typed `lines`; they are never sent, because the layout
+     * already holds the rules and a visitor's typing should not cost a call.
      *
      * `POST {apiUrl}/storefront-pricing/option-grid`. No buyer email is ever sent: this
      * shop's cart charges the shop's own prices, so TackQuote's are not asked for.
