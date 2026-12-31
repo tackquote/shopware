@@ -139,6 +139,7 @@ class QuoteCtaRendersWithCartDisabledTest extends TestCase
                     new TwigFunction('path', fn (string $route, array $p = []): string => '/__route__/' . $route),
                     new TwigFunction('seoUrl', fn (string $route, array $p = []): string => '/__seo__/' . $route),
                     new TwigFunction('feature', fn (string $flag): bool => false),
+                    new TwigFunction('asset', fn (string $file, string $package): string => '/' . $package . '/' . $file),
                 ];
             }
 
@@ -194,7 +195,7 @@ class QuoteCtaRendersWithCartDisabledTest extends TestCase
         ];
     }
 
-    private function renderBuyWidget(bool $quoteOnly, bool $enableButton): string
+    private function renderBuyWidget(bool $quoteOnly, bool $enableButton, bool $grid = false, ?string $parentId = null): string
     {
         return $this->render(
             '@TackQuote/storefront/component/buy-widget/buy-widget.html.twig',
@@ -205,7 +206,9 @@ class QuoteCtaRendersWithCartDisabledTest extends TestCase
                 'core.cart.wishlistEnabled' => false,
                 'core.listing.showReview' => false,
                 'core.basicInformation.shippingPaymentInfoPage' => 'cms-page-id',
-            ]
+                'TackQuote.config.optionGrid' => $grid,
+            ],
+            ['product' => ['id' => 'variant', 'parentId' => $parentId] + self::productContext()['product']]
         );
     }
 
@@ -270,6 +273,23 @@ class QuoteCtaRendersWithCartDisabledTest extends TestCase
 
         static::assertStringContainsString(self::CORE_BUY_FORM_MARKER, $html);
         static::assertStringNotContainsString('tack-quote-request', $html);
+    }
+
+    /** The size grid's own "Request a quote" needs the quote form, with or without our button. */
+    public function testTheSizeGridBringsTheQuoteFormButNotTheButton(): void
+    {
+        $html = $this->renderBuyWidget(quoteOnly: false, enableButton: false, grid: true, parentId: 'parent');
+        static::assertStringContainsString('data-tackquote-grid="variant"', $html);
+        static::assertStringContainsString('data-family="parent"', $html);
+        static::assertStringContainsString('data-check-url="/__route__/frontend.tackquote.option-grid.check"', $html);
+        static::assertStringContainsString('/asset/bundles/tackquote/tackquote-grid.js', $html);
+        static::assertStringContainsString('js-tack-quote-lines', $html);
+        static::assertStringNotContainsString('js-tack-quote-open', $html);
+        static::assertStringContainsString(self::CORE_BUY_FORM_MARKER, $html, 'The normal product form stays.');
+
+        static::assertStringContainsString('js-tack-quote-open', $this->renderBuyWidget(false, true, true, 'parent'));
+        static::assertStringNotContainsString('tackquote-grid', $this->renderBuyWidget(false, true, true, null));
+        static::assertStringNotContainsString('tackquote-grid', $this->renderBuyWidget(false, true, false, 'parent'));
     }
 
     private function renderListingCard(bool $quoteOnly): string

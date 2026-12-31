@@ -49,7 +49,30 @@
       with the cart disabled it is the only remaining way for a visitor to transact, and a
       store with neither is a dead store.
     #}
-    {% if config('TackQuote.config.enableButton') or tackquote_quote_only() %}
+    {% set tackQuoteButton = config('TackQuote.config.enableButton') or tackquote_quote_only() %}
+
+    {#
+      The size and color grid. An empty element until the script has asked the shop
+      and there is a grid for this product; without one the page stays as it was. The quote
+      form below is needed by the grid's own "Request a quote", so it is rendered with the
+      grid even where the separate button is switched off.
+    #}
+    {% set tackQuoteGrid = config('TackQuote.config.optionGrid') and product.parentId %}
+    {% if tackQuoteGrid %}
+        <div class="tack-quote-grid mt-3"
+             data-tackquote-grid="{{ product.id }}"
+             data-family="{{ product.parentId }}"
+             data-quote-form="#tackQuoteModal-{{ product.id }}"
+             data-grid-url="{{ path('frontend.tackquote.option-grid') }}"
+             data-check-url="{{ path('frontend.tackquote.option-grid.check') }}"
+             data-add-url="{{ path('frontend.tackquote.option-grid.add') }}"
+             data-cart-url="{{ path('frontend.checkout.cart.page') }}"
+             data-script-url="{{ asset('bundles/tackquote/option-grid.js', 'asset') }}"
+             hidden></div>
+        <script src="{{ asset('bundles/tackquote/tackquote-grid.js', 'asset') }}" defer></script>
+    {% endif %}
+
+    {% if tackQuoteButton or tackQuoteGrid %}
         {#
           Bootstrap 5 modal, matching how Shopware core does it (see
           page/account/order/cancel-order-modal.html.twig). The previous version hand-rolled
@@ -83,12 +106,14 @@
              data-msg-error="{{ 'tackQuote.message.genericError'|trans }}"
              data-msg-network-error="{{ 'tackQuote.message.networkError'|trans }}">
 
+            {% if tackQuoteButton %}
             <button type="button"
                     class="btn btn-outline-primary w-100 js-tack-quote-open"
                     data-bs-toggle="modal"
                     data-bs-target="#{{ tackModalId }}">
                 {{ config('TackQuote.config.buttonLabel')|default('tackQuote.button.label'|trans) }}
             </button>
+            {% endif %}
 
             <div class="modal fade tack-quote-modal"
                  id="{{ tackModalId }}"
@@ -116,6 +141,10 @@
                             <div class="js-tack-quote-success alert alert-success d-none" role="status"></div>
 
                             <form class="js-tack-quote-form">
+                                {# Filled by the size grid: the variants this request is for. #}
+                                <div class="js-tack-quote-lines mb-3 d-none"
+                                     data-title="{{ 'tackQuote.grid.lines_title'|trans }}"
+                                     data-remove="{{ 'tackQuote.grid.line_remove'|trans }}"></div>
                                 <div class="row g-2">
                                     <div class="col-6">
                                         <label class="form-label" for="{{ tackModalId }}-firstName">{{ 'tackQuote.form.firstName'|trans }} *</label>
@@ -135,7 +164,7 @@
                                         <label class="form-label" for="{{ tackModalId }}-company">{{ 'tackQuote.form.company'|trans }}</label>
                                         <input type="text" id="{{ tackModalId }}-company" name="company" class="form-control" autocomplete="organization">
                                     </div>
-                                    <div class="col-6">
+                                    <div class="col-6 js-tack-quote-quantity">
                                         <label class="form-label" for="{{ tackModalId }}-quantity">{{ 'tackQuote.form.quantity'|trans }}</label>
                                         <input type="number" id="{{ tackModalId }}-quantity" name="quantity" class="form-control" value="1" min="1">
                                     </div>
@@ -212,6 +241,7 @@
                                                 .replace('%quoteNumber%', json.quoteNumber)
                                             : root.getAttribute('data-msg-success'));
                                         form.classList.add('d-none');
+                                        root.dispatchEvent(new CustomEvent('tackquote:quoted'));
                                     } else {
                                         show(errorBox, json.message || root.getAttribute('data-msg-error'));
                                     }

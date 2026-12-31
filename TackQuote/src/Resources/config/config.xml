@@ -34,8 +34,8 @@
             <name>apiKey</name>
             <label>TackQuote API key</label>
             <label lang="de-DE">TackQuote API-Schlüssel</label>
-            <helpText>Create under TackQuote → Settings → Developer → API Keys, with the quotes:write and orders:write scopes. With a key, quote requests go to TackQuote's Shopware route (the quote is marked as coming from Shopware and the buyer gets a portal link) and orders are sent to TackQuote. Without one, the quote button still works through the tenant slug.</helpText>
-            <helpText lang="de-DE">Unter TackQuote → Einstellungen → Entwickler → API-Schlüssel erstellen (Berechtigungen quotes:write und orders:write). Mit Schlüssel laufen Angebotsanfragen über die Shopware-Route von TackQuote und Bestellungen werden an TackQuote gesendet. Ohne Schlüssel funktioniert der Angebots-Button weiter über den Mandanten-Slug.</helpText>
+            <helpText>Create under TackQuote → Settings → Developer → API Keys, with the permissions quotes:write, orders:write and storefront:read (the last one is for the size and color grid). The permissions of an existing key cannot be changed: create a new key, paste it here and save. With a key, quote requests go to TackQuote's Shopware route (the quote is marked as coming from Shopware and the buyer gets a portal link) and orders are sent to TackQuote. Without one, the quote button still works through the tenant slug.</helpText>
+            <helpText lang="de-DE">Unter TackQuote → Einstellungen → Entwickler → API-Schlüssel erstellen (Berechtigungen quotes:write, orders:write und storefront:read; die letzte ist für die Größen- und Farbtabelle). Die Berechtigungen eines vorhandenen Schlüssels lassen sich nicht ändern: Erstellen Sie einen neuen Schlüssel, fügen Sie ihn hier ein und speichern Sie. Mit Schlüssel laufen Angebotsanfragen über die Shopware-Route von TackQuote und Bestellungen werden an TackQuote gesendet. Ohne Schlüssel funktioniert der Angebots-Button weiter über den Mandanten-Slug.</helpText>
         </input-field>
 
         <input-field type="bool">
@@ -114,5 +114,37 @@
             <helpText>Only used when "Applies to" is set to "Specific customer groups". Leaving this empty with that scope selected means quote-only mode matches nobody and the store behaves normally.</helpText>
             <helpText lang="de-DE">Nur relevant, wenn oben "Bestimmte Kundengruppen" gewählt ist.</helpText>
         </component>
+    </card>
+
+    <card>
+        <title>Size and color grid</title>
+        <title lang="de-DE">Größen- und Farbtabelle</title>
+
+        <input-field type="bool">
+            <name>optionGrid</name>
+            <label>Show a grid of sizes and colors on products with variants</label>
+            <label lang="de-DE">Tabelle mit Größen und Farben bei Produkten mit Varianten zeigen</label>
+            <defaultValue>false</defaultValue>
+            <helpText>Shoppers type a quantity for each variant and add them all to the cart, or request a quote for them, in one step. It is shown below the product form for products with 2 to 500 variants. Needs a TackQuote API key with the permission storefront:read.</helpText>
+            <helpText lang="de-DE">Kunden geben für jede Variante eine Menge ein und legen alle in einem Schritt in den Warenkorb oder fordern ein Angebot dafür an. Die Tabelle steht unter dem Produktformular bei Produkten mit 2 bis 500 Varianten. Benötigt einen TackQuote API-Schlüssel mit der Berechtigung storefront:read.</helpText>
+        </input-field>
+
+        <input-field type="bool">
+            <name>gridVisitorPrices</name>
+            <label>Show prices in the grid to visitors who are not signed in</label>
+            <label lang="de-DE">Preise in der Tabelle auch nicht angemeldeten Besuchern zeigen</label>
+            <defaultValue>true</defaultValue>
+            <helpText>Visitors see your shop price, the same one the cart charges. Turn this off to show them no price in the grid. Prices in the rest of your shop do not change.</helpText>
+            <helpText lang="de-DE">Besucher sehen Ihren Shoppreis, denselben, den der Warenkorb berechnet. Schalten Sie dies aus, um ihnen in der Tabelle keinen Preis zu zeigen. Die Preise im übrigen Shop ändern sich nicht.</helpText>
+        </input-field>
+
+        <input-field type="bool">
+            <name>combineVariantQuantities</name>
+            <label>Count all variants of a product together toward its advanced prices</label>
+            <label lang="de-DE">Alle Varianten eines Produkts gemeinsam für die erweiterten Preise zählen</label>
+            <defaultValue>false</defaultValue>
+            <helpText>This changes what your shop charges. Without it, Shopware prices each variant by its own quantity: 5 red and 5 blue shirts are charged as 5 each. With it, both get the price for 10. It uses your own advanced prices and applies to the whole cart, whether or not the grid is shown. It never makes a line more expensive. Products inside bundles, prices set by hand and prices set by another app stay as they are.</helpText>
+            <helpText lang="de-DE">Dies ändert, was Ihr Shop berechnet. Ohne diese Einstellung berechnet Shopware jede Variante nach ihrer eigenen Menge: 5 rote und 5 blaue Shirts werden je als 5 berechnet. Mit ihr erhalten beide den Preis für 10. Es gelten Ihre eigenen erweiterten Preise, und zwar für den ganzen Warenkorb, auch ohne die Tabelle. Keine Position wird dadurch teurer. Produkte in Bundles, von Hand gesetzte Preise und Preise anderer Apps bleiben unverändert.</helpText>
+        </input-field>
     </card>
 </config>

@@ -77,6 +77,75 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
+        <!-- Says on the settings page when the size grid needs a new API key. -->
+        <service id="TackQuote\TackQuote\Subscriber\NewKeyNoticeSubscriber">
+            <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+
+        <!-- Different variants of one product counting together toward its advanced prices
+             (off unless the seller turns it on). Shopware's product collector is 5000 and
+             its promotions are 4900: one of these must be above it, the other between. -->
+        <service id="TackQuote\TackQuote\Service\CombinedQuantityPricing">
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Cart\CombinedQuantityDataCollector">
+            <argument type="service" id="TackQuote\TackQuote\Service\CombinedQuantityPricing"/>
+            <argument type="service" id="Shopware\Core\Content\Product\Cart\ProductGateway"/>
+            <tag name="shopware.cart.collector" priority="5100"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Cart\CombinedQuantityPriceCollector">
+            <argument type="service" id="TackQuote\TackQuote\Service\CombinedQuantityPricing"/>
+            <tag name="shopware.cart.collector" priority="4950"/>
+            <tag name="shopware.cart.processor" priority="4950"/>
+        </service>
+
+        <!-- The size and color grid on a product with variants. The preview loader is
+             Shopware's own cart calculation with a store that keeps nothing (index_0 is
+             the CartPersister in every supported version). -->
+        <service id="TackQuote\TackQuote\Grid\PreviewCartPersister"/>
+
+        <service id="tackquote.grid.preview_cart_loader"
+                 parent="Shopware\Core\Checkout\Cart\CartRuleLoader">
+            <argument key="index_0" type="service" id="TackQuote\TackQuote\Grid\PreviewCartPersister"/>
+            <tag name="kernel.reset" method="reset"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Grid\GridCart">
+            <argument type="service" id="Shopware\Core\Checkout\Cart\SalesChannel\CartService"/>
+            <argument type="service" id="tackquote.grid.preview_cart_loader"/>
+            <argument type="service" id="Shopware\Core\Checkout\Cart\LineItemFactoryRegistry"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Grid\GridRateLimit">
+            <argument type="service" id="cache.object"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Grid\OptionGridService">
+            <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
+            <argument type="service" id="sales_channel.product.repository"/>
+            <argument type="service" id="Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader"/>
+            <argument type="service" id="TackQuote\TackQuote\Grid\GridCart"/>
+            <argument type="service" id="TackQuote\TackQuote\Service\CombinedQuantityPricing"/>
+            <argument type="service" id="TackQuote\TackQuote\Service\QuoteOnlyModeService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Shopware\Core\Checkout\Cart\Price\CashRounding"/>
+            <argument type="service" id="cache.object"/>
+            <argument type="service" id="TackQuote\TackQuote\Grid\GridRateLimit"/>
+            <argument type="service" id="translator"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Storefront\Controller\OptionGridController"
+                 public="true">
+            <argument type="service" id="TackQuote\TackQuote\Grid\OptionGridService"/>
+            <argument type="service" id="TackQuote\TackQuote\Grid\GridRateLimit"/>
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <service id="TackQuote\TackQuote\Storefront\Controller\QuoteRequestController"
                  public="true">
             <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
@@ -84,6 +153,7 @@
                  visibility/availability rules, so a product not published here is simply
                  not found and cannot be quoted. -->
             <argument type="service" id="sales_channel.product.repository"/>
+            <argument type="service" id="TackQuote\TackQuote\Service\CombinedQuantityPricing"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>

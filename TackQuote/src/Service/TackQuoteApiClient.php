@@ -496,6 +496,72 @@ class TackQuoteApiClient
         }
     }
 
+    /**
+     * Whether this TackQuote server and account offer a feature: ping's `capabilities`
+     * (absent on older servers and when the account has lapsed). Null when it did not answer.
+     */
+    public function hasCapability(string $capability, ?string $salesChannelId = null): ?bool
+    {
+        $answer = $this->storefrontCall('GET', '/integrations/shopware/ping', [], $salesChannelId);
+        if ($answer === null) {
+            return null;
+        }
+
+        return is_array($answer['capabilities'] ?? null) && in_array($capability, $answer['capabilities'], true);
+    }
+
+    /**
+     * How a product's variants lie in the size grid and the seller's quantity rules for them.
+     * The route also takes typed `lines`; they are never sent, because the layout
+     * already holds the rules and a visitor's typing should not cost a call.
+     *
+     * `POST {apiUrl}/storefront-pricing/option-grid`. No buyer email is ever sent: this
+     * shop's cart charges the shop's own prices, so TackQuote's are not asked for.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>|null Null when TackQuote gave no usable answer.
+     */
+    public function optionGrid(array $body, ?string $salesChannelId = null): ?array
+    {
+        return $this->storefrontCall('POST', '/storefront-pricing/option-grid', ['json' => $body], $salesChannelId);
+    }
+
+    /**
+     * A call made while a shopper waits: short, and any failure is null, never an error.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>|null
+     */
+    private function storefrontCall(string $method, string $path, array $options, ?string $salesChannelId): ?array
+    {
+        $apiKey = $this->getApiKey($salesChannelId);
+        if ($apiKey === null) {
+            return null;
+        }
+        try {
+            $response = $this->httpClient->request($method, $this->getApiUrl($salesChannelId) . $path, $options + [
+                'headers' => ['X-API-Key' => $apiKey, 'Accept' => 'application/json'],
+                'timeout' => 6,
+                'max_duration' => 8,
+                'max_redirects' => 0,
+            ]);
+            $status = $response->getStatusCode();
+            if ($status < 200 || $status >= 300) {
+                $this->logger?->info('TackQuote size grid: no answer', ['path' => $path, 'status' => $status]);
+
+                return null;
+            }
+
+            return $response->toArray(false);
+        } catch (\Throwable $e) {
+            $this->logger?->info('TackQuote size grid: no answer', ['path' => $path, 'exception' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
     /** TackQuote's `message` (a string or a list of strings), or the fallback. */
     private static function serverMessage(array $data, string $fallback): string
     {

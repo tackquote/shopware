@@ -1,3 +1,24 @@
+# 0.7.0
+
+* Added: a size and color grid on products with 2 to 500 variants. Shoppers type a quantity
+  for each variant and add them all to the cart, or ask for one quote for them, in one step.
+  Off by default: turn on "Show a grid of sizes and colors on products with variants". It
+  needs an API key and a TackQuote server that offers the grid; without either, or while
+  TackQuote does not answer, the product page stays as it is.
+* Added: the grid shows the price your cart charges, worked out by Shopware's own cart
+  calculation. "Show prices in the grid to visitors who are not signed in" is on by default.
+* Added: "Count all variants of a product together toward its advanced prices", off by
+  default because it changes what your shop charges. With it, 5 red and 5 blue shirts both
+  get the advanced price for 10. It uses only your own advanced prices and never makes a
+  line more expensive. Products inside bundles, prices set by hand and prices set by another
+  app stay as they are.
+* Added: the grid needs an API key with the permission `storefront:read`. If your key does
+  not have it, the plugin's settings page tells you to create a new key and paste it.
+* Added: one quote request can hold several variants of a product. The list in the form is
+  readable on a phone, with every "Remove" button in full.
+* Fixed: quote-only mode stopped with an error on Shopware 6.5, which has no "log in as
+  customer".
+
 # 0.6.0
 
 * Added: with an API key, a storefront quote request goes to TackQuote's Shopware route
