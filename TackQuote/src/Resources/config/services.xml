@@ -77,6 +77,25 @@
             <tag name="kernel.event_subscriber"/>
         </service>
 
+        <!-- Different variants of one product counting together toward its advanced prices
+             (off unless the seller turns it on). Shopware's product collector is 5000 and
+             its promotions are 4900: one of these must be above it, the other between. -->
+        <service id="TackQuote\TackQuote\Service\CombinedQuantityPricing">
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Cart\CombinedQuantityDataCollector">
+            <argument type="service" id="TackQuote\TackQuote\Service\CombinedQuantityPricing"/>
+            <argument type="service" id="Shopware\Core\Content\Product\Cart\ProductGateway"/>
+            <tag name="shopware.cart.collector" priority="5100"/>
+        </service>
+
+        <service id="TackQuote\TackQuote\Cart\CombinedQuantityPriceCollector">
+            <argument type="service" id="TackQuote\TackQuote\Service\CombinedQuantityPricing"/>
+            <tag name="shopware.cart.collector" priority="4950"/>
+            <tag name="shopware.cart.processor" priority="4950"/>
+        </service>
+
         <service id="TackQuote\TackQuote\Storefront\Controller\QuoteRequestController"
                  public="true">
             <argument type="service" id="TackQuote\TackQuote\Service\TackQuoteApiClient"/>
