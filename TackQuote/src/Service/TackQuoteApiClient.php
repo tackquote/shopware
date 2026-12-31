@@ -508,8 +508,9 @@ class TackQuoteApiClient
     }
 
     /**
-     * How a product's variants lie in the size grid, or, with `lines`, which of the
-     * seller's quantity rules the typed units break.
+     * How a product's variants lie in the size grid and the seller's quantity rules for them.
+     * The route also takes typed `lines`; they are never sent, because every call counts
+     * toward the seller's monthly allowance and the layout already holds the rules.
      *
      * `POST {apiUrl}/storefront-pricing/option-grid`. No buyer email is ever sent: this
      * shop's cart charges the shop's own prices, so TackQuote's are not asked for.

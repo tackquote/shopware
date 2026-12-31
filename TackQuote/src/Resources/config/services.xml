@@ -127,6 +127,7 @@
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
             <argument type="service" id="Shopware\Core\Checkout\Cart\Price\CashRounding"/>
             <argument type="service" id="cache.object"/>
+            <argument type="service" id="TackQuote\TackQuote\Grid\GridRateLimit"/>
             <argument type="service" id="translator"/>
         </service>
 

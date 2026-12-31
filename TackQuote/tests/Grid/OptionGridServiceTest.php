@@ -32,6 +32,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use TackQuote\TackQuote\Grid\GridCart;
+use TackQuote\TackQuote\Grid\GridRateLimit;
 use TackQuote\TackQuote\Grid\OptionGridService;
 use TackQuote\TackQuote\Service\CombinedQuantityPricing;
 use TackQuote\TackQuote\Service\QuoteOnlyModeService;
@@ -59,8 +60,6 @@ class OptionGridServiceTest extends ShopwareCartTestCase
     private ?array $ping = ['ok' => true, 'capabilities' => ['option_grid']];
     /** @var array<string, mixed>|null */
     private ?array $layout = null;
-    /** @var array<string, mixed>|null */
-    private ?array $sellerRules = ['status' => 'ok', 'answer' => ['lines' => [], 'problems' => []]];
 
     private Cart $stored;
     private int $adds = 0;
@@ -364,38 +363,110 @@ class OptionGridServiceTest extends ShopwareCartTestCase
         self::assertSame(['STORE_REFUSED'], array_column($problems, 'code'));
     }
 
-    public function testTheSellersRulesComeFirstAndWithoutTheServersWords(): void
+    /** @return iterable<string, array{array<string, int|null>, int, string|null, array<string, int>}> */
+    public static function sellersRules(): iterable
     {
-        $this->sellerRules = ['status' => 'ok', 'answer' => ['lines' => [], 'problems' => [
-            ['id' => self::RED, 'code' => 'PACK_SIZE', 'message' => 'Internal text', 'limit' => 4, 'use' => 8, 'blocks' => 'all'],
-            ['id' => null, 'code' => 'MIN_PARENT_QTY', 'message' => 'Internal text', 'limit' => 20, 'actual' => 6, 'blocks' => 'all'],
-            ['id' => 'someone-elses', 'code' => 'PACK_SIZE', 'message' => 'x', 'blocks' => 'all'],
-        ]]];
+        // Each row is what TackQuote's own check answers for the same rule and quantity.
+        yield 'right' => [['min' => 12, 'step' => 6, 'max' => 24], 18, null, []];
+        yield 'the least' => [['min' => 12, 'step' => 6, 'max' => 24], 12, null, []];
+        yield 'the most' => [['min' => 12, 'step' => 6, 'max' => 24], 24, null, []];
+        yield 'too few' => [['min' => 12, 'step' => 6, 'max' => 24], 6, 'MIN_ORDER_QTY', ['limit' => 12, 'use' => 12]];
+        yield 'too many' => [['min' => 12, 'step' => 6, 'max' => 26], 30, 'MAX_ORDER_QTY', ['limit' => 26, 'use' => 24]];
+        yield 'not a pack' => [['min' => 12, 'step' => 6, 'max' => 24], 13, 'ORDER_MULTIPLE', ['limit' => 6, 'use' => 18]];
+        yield 'not a pack, under the least' => [['min' => 12, 'step' => 6, 'max' => null], 5, 'ORDER_MULTIPLE', ['limit' => 6, 'use' => 12]];
+        yield 'not a pack, over the most' => [['min' => 6, 'step' => 6, 'max' => 10], 11, 'ORDER_MULTIPLE', ['limit' => 6, 'use' => 6]];
+        yield 'no quantity fits' => [['min' => 12, 'step' => 12, 'max' => 10], 12, 'MAX_ORDER_QTY', ['limit' => 10]];
+    }
+
+    /**
+     * @param array<string, int|null> $rule
+     * @param array<string, int>      $numbers
+     */
+    #[DataProvider('sellersRules')]
+    public function testTheSellersRulesAreReadFromTheLayout(array $rule, int $typed, ?string $code, array $numbers): void
+    {
+        $this->layout['grid']['cells'][1] = $rule + $this->layout['grid']['cells'][1];
+        $problems = $this->grid()->check(self::RED, [self::RED => $typed, self::BLUE => 1], $this->context())['problems'] ?? null;
+        if ($code === null) {
+            self::assertSame([], $problems);
+
+            return;
+        }
+        self::assertCount(1, $problems ?? []);
+        self::assertSame([self::RED, $code, 'all'], [$problems[0]['id'], $problems[0]['code'], $problems[0]['blocks']]);
+        self::assertEquals($numbers, array_intersect_key($problems[0], ['limit' => 1, 'use' => 1]));
+    }
+
+    public function testTheSellersTotalAcrossAllVariants(): void
+    {
+        $this->layout['grid']['minTotal'] = 10;
+        $this->layout['grid']['maxTotal'] = 20;
+        $this->stored = $this->calculate($this->cart([self::OWN => 9]));
+        $said = fn (int $red): array => array_map(
+            static fn (array $p): array => [$p['id'], $p['code'], $p['limit'], $p['actual'], $p['blocks']],
+            $this->grid()->check(self::RED, [self::RED => $red, self::BLUE => 5], $this->context())['problems'] ?? []
+        );
+        self::assertSame([[null, 'MIN_PARENT_QTY', 10, 9, 'all']], $said(4), 'The cart is not counted; the grid itself allows for it.');
+        self::assertSame([], $said(5));
+        self::assertSame([], $said(15));
+        self::assertSame([[null, 'MAX_PARENT_QTY', 20, 21, 'all']], $said(16));
+    }
+
+    public function testTheSellersRuleIsSaidBeforeTheShops(): void
+    {
+        $this->layout['grid']['cells'][1] = ['min' => 4, 'step' => 4] + $this->layout['grid']['cells'][1];
         $this->catalogue[self::RED]->setCalculatedMaxPurchase(5);
         $check = $this->grid()->check(self::RED, [self::RED => 6], $this->context());
-        self::assertSame(['PACK_SIZE', 'MIN_PARENT_QTY'], array_column($check['problems'] ?? [], 'code'));
-        self::assertSame(['limit' => 4, 'use' => 8], array_intersect_key($check['problems'][0], ['limit' => 1, 'use' => 1]));
-        self::assertStringNotContainsString('Internal', (string) json_encode($check));
+        self::assertSame(['ORDER_MULTIPLE'], array_column($check['problems'] ?? [], 'code'));
     }
 
     public function testWithoutAnAnswerTheShopsOwnPriceAndRulesStillHold(): void
     {
-        $this->sellerRules = null;
+        $this->layout = null;
         $check = $this->grid()->check(self::RED, [self::RED => 2], $this->context());
-        self::assertSame(20.0, $check['total'] ?? null);
-        $this->sellerRules = ['status' => 'none'];
-        self::assertNull($this->grid()->check(self::RED, [self::RED => 2], $this->context()));
+        self::assertSame([20.0, []], [$check['total'] ?? null, $check['problems'] ?? null]);
     }
 
-    public function testACheckSendsTheTypedLinesAndWhatIsInTheCart(): void
+    /** Every call counts toward the seller's monthly allowance. */
+    public function testTypingNeverAsksTackQuote(): void
+    {
+        $this->grid()->describe(self::RED, $this->context());
+        self::assertCount(2, $this->asked, 'The ping and the layout.');
+        for ($i = 1; $i <= 40; ++$i) {
+            $this->customer = $i % 2 ? null : $this->customer(false);
+            $this->stored = $this->calculate($this->cart([self::BLUE => $i]));
+            self::assertNotNull($this->grid()->check($i % 3 ? self::RED : self::BLUE, [self::RED => $i], $this->context()));
+        }
+        $this->grid()->add(self::RED, [self::RED => 1], $this->context());
+        self::assertCount(2, $this->asked);
+    }
+
+    public function testTheWholeShopAsksOnlySoOften(): void
+    {
+        for ($i = 0; $i < 70; ++$i) {
+            // As another product each time.
+            $this->catalogue[self::RED]->setProductNumber('SKU-' . $i);
+            $shown = $this->grid()->describe(self::RED, $this->context());
+            self::assertSame($i < 60, $shown !== null, (string) $i);
+        }
+        self::assertCount(61, $this->asked);
+        self::assertSame(20.0, $this->grid()->check(self::RED, [self::RED => 2], $this->context())['total'] ?? null);
+    }
+
+    public function testAnswersAreKeptLongEnoughForASmallAllowance(): void
+    {
+        $kept = (new \ReflectionClass(OptionGridService::class))->getConstants();
+        $month = 30 * 86400;
+        self::assertLessThanOrEqual(1500, $month / $kept['CAPABILITY_SECONDS']);
+        self::assertLessThanOrEqual(1500, $month / $kept['NO_CAPABILITY_SECONDS'], 'An older server is asked every half hour.');
+        self::assertLessThanOrEqual(60, $month / $kept['LAYOUT_SECONDS']);
+    }
+
+    public function testACheckKnowsTheCartAndTheProduct(): void
     {
         $this->stored = $this->calculate($this->cart([self::BLUE => 7, self::OTHER => 2]));
         $check = $this->grid()->check(self::RED, [self::RED => 2, self::OTHER => 3], $this->context());
-        $body = $this->asked[0][2];
-        self::assertSame([['id' => self::RED, 'quantity' => 2]], $body['lines'], 'Only variants of the shown product.');
-        self::assertSame([self::BLUE => 7], array_column($body['variants'], 'inCart', 'id'));
-        self::assertArrayNotHasKey('buyerEmail', $body);
-        self::assertSame([self::OTHER], array_column($check['problems'] ?? [], 'id'));
+        self::assertSame([self::OTHER], array_column($check['problems'] ?? [], 'id'), 'Only variants of the shown product.');
         self::assertSame('NOT_AVAILABLE', $check['problems'][0]['code']);
         self::assertArrayNotHasKey('total', $check, 'One line has no price, so there is no total.');
         self::assertEquals((object) [self::BLUE => 7], $check['cart']['units']);
@@ -483,7 +554,7 @@ class OptionGridServiceTest extends ShopwareCartTestCase
         $http = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $body = json_decode((string) ($options['body'] ?? ''), true) ?? [];
             $this->asked[] = [$method, $url, $body, $options['headers'], $options];
-            $answer = $method === 'GET' ? $this->ping : (isset($body['lines']) ? $this->sellerRules : $this->layout);
+            $answer = $method === 'GET' ? $this->ping : $this->layout;
 
             return $answer === null
                 ? new MockResponse('no', ['http_code' => 503])
@@ -502,6 +573,7 @@ class OptionGridServiceTest extends ShopwareCartTestCase
             $config,
             new CashRounding(),
             $this->cache,
+            new GridRateLimit($this->cache),
             $words,
         );
     }

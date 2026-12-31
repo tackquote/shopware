@@ -41,10 +41,17 @@ class OptionGridService
     public const MAX_VARIANTS = 500;
     public const MAX_LINES = 100;
 
-    private const LAYOUT_SECONDS = 600;
+    /**
+     * Every call counts toward the seller's monthly allowance (10,000 on the smallest plan),
+     * so TackQuote is asked about the PRODUCT, never about what a shopper types. The layout
+     * is asked for again at once when the product changes here (it is part of the key), and
+     * after this time for a rule the seller changed in TackQuote.
+     */
+    private const LAYOUT_SECONDS = 43200;
     private const CAPABILITY_SECONDS = 3600;
-    /** How long a missing answer is remembered, so an outage does not slow every page. */
-    private const NO_ANSWER_SECONDS = 60;
+    /** How long a missing answer is remembered: an older server would be asked all month. */
+    private const NO_CAPABILITY_SECONDS = 1800;
+    private const NO_ANSWER_SECONDS = 300;
 
     /** The keys the shared grid file asks for, without their `tackquote.widget.` prefix. */
     public const TEXT = [
@@ -73,6 +80,7 @@ class OptionGridService
         private readonly SystemConfigService $config,
         private readonly CashRounding $rounding,
         private readonly CacheInterface $cache,
+        private readonly GridRateLimit $rateLimit,
         private readonly TranslatorInterface $translator,
     ) {
     }
@@ -170,12 +178,9 @@ class OptionGridService
 
         $known = array_intersect_key($lines, $variants);
         $ask = $this->ask($variants, $context);
-        $answer = $ask === null ? null : $this->api->optionGrid($this->withCart($ask, $known, $cart), $channel);
-        if (($answer['status'] ?? null) === 'none') {
-            return null;
-        }
-        // Without an answer the shop's own price and rules still hold: they are what the cart uses.
-        $problems = $this->rulesBroken($answer, $lines);
+        $layout = $ask === null || !$this->serverHasTheGrid($channel) ? null : $this->layout($ask, $channel);
+        // Without a layout the shop's own price and rules still hold: they are what the cart uses.
+        $problems = $layout === null ? [] : $this->rulesBroken($layout, $known);
         $judged = array_filter(array_column($problems, 'id'));
 
         $shown = $this->pricesShown($context);
@@ -283,7 +288,7 @@ class OptionGridService
             $this->key('capability', $channel, ''),
             function (ItemInterface $item) use ($channel): bool {
                 $has = $this->api->hasCapability(self::CAPABILITY, $channel);
-                $item->expiresAfter($has ? self::CAPABILITY_SECONDS : self::NO_ANSWER_SECONDS);
+                $item->expiresAfter($has ? self::CAPABILITY_SECONDS : self::NO_CAPABILITY_SECONDS);
 
                 return $has;
             }
@@ -302,7 +307,7 @@ class OptionGridService
         return $this->cache->get(
             $this->key('layout', $channel, json_encode($ask, \JSON_THROW_ON_ERROR)),
             function (ItemInterface $item) use ($ask, $channel): ?array {
-                $answer = $this->api->optionGrid($ask, $channel);
+                $answer = $this->rateLimit->allows('ask', $channel) ? $this->api->optionGrid($ask, $channel) : null;
                 $item->expiresAfter($answer === null ? self::NO_ANSWER_SECONDS : self::LAYOUT_SECONDS);
 
                 return self::usableLayout($answer, array_column($ask['variants'], 'id'));
@@ -408,47 +413,49 @@ class OptionGridService
     }
 
     /**
-     * @param array<string, mixed> $ask
-     * @param array<string, int>   $lines
+     * The seller's rules the typed units break, read from the layout: a box's `min` is already
+     * a multiple of its `step`, which joins the pack size and the order multiple. No signed-in
+     * shopper has other rules here, because TackQuote is never told who is asking.
      *
-     * @return array<string, mixed>
-     */
-    private function withCart(array $ask, array $lines, Cart $cart): array
-    {
-        $units = GridCart::units($cart);
-        foreach ($ask['variants'] as $i => $variant) {
-            if (($units[$variant['id']] ?? 0) > 0) {
-                $ask['variants'][$i]['inCart'] = min(1_000_000, $units[$variant['id']]);
-            }
-        }
-        $ask['lines'] = [];
-        foreach ($lines as $id => $quantity) {
-            $ask['lines'][] = ['id' => (string) $id, 'quantity' => $quantity];
-        }
-
-        return $ask;
-    }
-
-    /**
-     * The seller's rules TackQuote found broken. Its sentences are not passed on: the grid
-     * has its own, in the shopper's language, for every code.
+     * Not in the layout, so not judged: an order multiple that is not a whole number, and a
+     * total across all variants when TackQuote files them under more than one product.
      *
-     * @param array<string, mixed>|null $answer
-     * @param array<string, int>        $lines
+     * @param array<string, mixed> $layout
+     * @param array<string, int>   $lines  Typed units; what is in the cart is not counted, as in TackQuote.
      *
      * @return list<array<string, mixed>>
      */
-    private function rulesBroken(?array $answer, array $lines): array
+    private function rulesBroken(array $layout, array $lines): array
     {
         $problems = [];
-        $found = $answer['answer']['problems'] ?? [];
-        foreach (\is_array($found) ? $found : [] as $p) {
-            $id = $p['id'] ?? null;
-            if (!\is_string($p['code'] ?? null) || ($id !== null && !isset($lines[$id]))) {
+        foreach ($layout['cells'] as $cell) {
+            $quantity = $lines[$cell['id']] ?? 0;
+            if ($quantity < 1) {
                 continue;
             }
-            $numbers = array_filter(array_intersect_key($p, array_flip(['limit', 'actual', 'use'])), 'is_numeric');
-            $problems[] = $this->problem($id, $p['code'], ($p['blocks'] ?? 'all') === 'cart' ? 'cart' : 'all', $numbers);
+            $step = max(1, (int) ($cell['step'] ?? 1));
+            $min = max(1, (int) ($cell['min'] ?? 1));
+            $max = is_numeric($cell['max'] ?? null) ? (float) $cell['max'] : \INF;
+            $broken = match (true) {
+                $quantity % $step !== 0 => ['ORDER_MULTIPLE', $step],
+                $quantity < $min => ['MIN_ORDER_QTY', $min],
+                $quantity > $max => ['MAX_ORDER_QTY', $cell['max'] + 0],
+                default => null,
+            };
+            if ($broken !== null) {
+                $use = max($min, (int) ceil($quantity / $step) * $step);
+                if ($use > $max) {
+                    $use = (int) floor($max / $step) * $step;
+                }
+                $problems[] = $this->problem($cell['id'], $broken[0], 'all', ['limit' => $broken[1]] + ($use >= $min ? ['use' => $use] : []));
+            }
+        }
+        $total = array_sum($lines);
+        foreach (['minTotal' => 'MIN_PARENT_QTY', 'maxTotal' => 'MAX_PARENT_QTY'] as $key => $code) {
+            $limit = is_numeric($layout[$key] ?? null) ? $layout[$key] + 0 : null;
+            if ($total > 0 && $limit !== null && ($key === 'minTotal' ? $total < $limit : $total > $limit)) {
+                $problems[] = $this->problem(null, $code, 'all', ['limit' => $limit, 'actual' => $total]);
+            }
         }
 
         return $problems;

@@ -176,8 +176,13 @@ cart, or open the quote form for everything they typed.
 
 - **Layout and quantity rules** come from TackQuote
   (`POST /storefront-pricing/option-grid`, with the API key, and only when TackQuote's ping
-  lists `option_grid`). The request holds the product's options, each variant's id, name,
-  SKU and quantities, and the currency. No shopper data is sent.
+  lists `option_grid`). The request holds the product's options, each variant's id, name
+  and SKU, and the currency. No shopper data is sent.
+- **Calls to TackQuote** do not grow with visitors: the answer is kept for 12 hours for each
+  product, language and currency, and typed quantities are checked in the shop. The shop makes
+  at most 60 such calls in five minutes; above that a product not yet asked about shows the
+  normal form. A product changed in Shopware is asked about again at once. A quantity rule
+  changed in TackQuote shows after 12 hours at most, or when you clear the shop's cache.
 - **Prices** come from Shopware. The typed quantities are put into a copy of the cart and
   Shopware calculates it; nothing is stored. So currency, net or gross display, customer
   rules, promotions on a line and minimum, maximum and step quantities are your shop's own.
