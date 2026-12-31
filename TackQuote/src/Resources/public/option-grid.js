@@ -260,7 +260,7 @@
           x,
         ),
     )[0];
-    return said ? said.trim().replace(/\.$/, '') : '';
+    return said ? said.trim() : '';
   }
 
   /**
@@ -402,7 +402,8 @@
     '.tq-og .tq-og__input[data-filled]{border-color:var(--tq-accent,currentColor);box-shadow:inset 0 0 0 1px var(--tq-accent,currentColor)}',
     '.tq-og .tq-og__input[aria-invalid]{border-color:var(--tq-og-bad);box-shadow:inset 0 0 0 1px var(--tq-og-bad)}',
     '.tq-og :is(input,button,a):focus-visible{outline:2px solid currentColor;outline-offset:2px}',
-    '.tq-og__note{display:flex;flex-direction:column;min-height:1.35em;margin-top:4px;font-size:.75em;line-height:1.35;text-align:center;font-variant-numeric:tabular-nums}',
+    // Its text never sets the width of a column: a long message wraps in the width the boxes have.
+    '.tq-og__note{display:flex;flex-direction:column;contain:inline-size;overflow-wrap:anywhere;hyphens:auto;min-height:1.35em;margin-top:4px;font-size:.75em;line-height:1.35;text-align:center;font-variant-numeric:tabular-nums}',
     '.tq-og__note--tall{min-height:2.7em}',
     // The page's adapter passes --tq-bad, --tq-good and --tq-warn where these cannot be read.
     '.tq-og{--tq-og-bad:var(--tq-bad,#b3261e);--tq-og-good:var(--tq-good,#1b6e3c);--tq-og-warn:var(--tq-warn,#8a4b00)}',
@@ -1180,8 +1181,13 @@
                 blocks: 'cart',
               };
             });
+            // In a list the last full stop is the list's own.
             const names = done.refused
-              .map((id) => cells[id].label + (done.reasons[id] ? `: ${done.reasons[id]}` : ''))
+              .map((id) =>
+                [cells[id].label, (done.reasons[id] || '').replace(/[.\u3002]$/, '')]
+                  .filter(Boolean)
+                  .join(': '),
+              )
               .slice(0, 5)
               .join('; ');
             if (done.unsure) tell(t('tackquote.widget.grid_cart_unsure'), true, storeCart.url);
