@@ -83,16 +83,45 @@ test('theme colors are used only where they can be read', () => {
     assert.equal(api.palette({ page: [10, 10, 10, 1] }).dark, true);
 });
 
+test('green, red and amber are used only where they can be read', () => {
+    // WCAG 2 contrast, worked out here on its own.
+    const light = (c) => {
+        const [r, g, b] = c.map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const on = (gray) => {
+        const p = api.palette({ page: [gray, gray, gray, 1], text: null, fill: null, words: null });
+        return [p.good, p.bad, p.warn].map((c) => c.slice(0, 3));
+    };
+    for (let gray = 0; gray <= 255; gray++) {
+        for (const c of on(gray)) {
+            const pair = [light(c), light([gray, gray, gray])];
+            const ratio = Math.max(...pair) / Math.min(...pair);
+            assert.ok(ratio >= 4.5, `${c} on gray ${gray} is ${ratio.toFixed(2)}:1`);
+        }
+    }
+
+    // On a white and on a black page they are the shared grid's own.
+    const sheet = fs.readFileSync(path.join(__dirname, '../../src/Resources/public/option-grid.js'), 'utf8');
+    ['good', 'bad', 'warn'].forEach((name, i) => {
+        const own = [...sheet.matchAll(new RegExp(`var\\(--tq-${name},#(\\w{6})\\)`, 'g'))].map((m) =>
+            m[1].match(/../g).map((hex) => parseInt(hex, 16))
+        );
+        assert.deepEqual(own, [on(255)[i], on(0)[i]], name);
+    });
+});
+
 test('the page gives the shared grid everything it calls', async () => {
     const js = (file) => fs.readFileSync(path.join(__dirname, '../../src/Resources/public', file), 'utf8');
     const called = [...new Set([...js('option-grid.js').matchAll(/\bctx\.(\w+)\(/g)].map((m) => m[1]))];
     assert.ok(called.includes('canCart') && called.includes('quote'), 'the names were read');
 
     let given = null;
+    const set = {};
     const host = {
         getAttribute: (name) => name,
         setAttribute() {},
-        style: { setProperty() {} },
+        style: { setProperty: (name, value) => (set[name] = value) },
         parentElement: null,
         remove() {
             throw new Error('the grid was taken off the page');
@@ -108,7 +137,7 @@ test('the page gives the shared grid everything it calls', async () => {
     };
     const window = {
         TackQuoteOptionGrid: { mount: (_, ctx) => (given = ctx) },
-        getComputedStyle: () => ({ backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)' }),
+        getComputedStyle: () => ({ backgroundColor: 'rgb(136, 136, 136)', color: 'rgb(0, 0, 0)' }),
     };
     const document = {
         readyState: 'complete',
@@ -125,4 +154,5 @@ test('the page gives the shared grid everything it calls', async () => {
     // `swatchOf` may be left out; the shared grid asks first.
     const missing = [...called, 'openQuote'].filter((name) => typeof given[name] !== 'function');
     assert.deepEqual(missing, ['swatchOf']);
+    for (const name of ['--tq-good', '--tq-bad', '--tq-warn']) assert.equal(set[name], 'rgb(0, 0, 0)', name);
 });
