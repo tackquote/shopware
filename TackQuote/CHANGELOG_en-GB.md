@@ -1,3 +1,8 @@
+# 0.7.1
+
+* Fixed: messages, order limits and quantity boxes of the size and color grid can now be read on
+  gray page backgrounds. White, light and dark pages look as before.
+
 # 0.7.0
 
 * Added: a size and color grid on products with 2 to 500 variants. Shoppers type a quantity
