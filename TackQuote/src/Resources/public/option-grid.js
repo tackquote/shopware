@@ -372,6 +372,8 @@
     '.tq-og__title{margin:0 0 4px;font-family:var(--tq-heading-font,inherit);font-weight:var(--tq-heading-weight,600);text-transform:var(--tq-heading-transform,none);color:var(--tq-heading-color,inherit);font-size:1.25em;line-height:1.3}',
     '.tq-og p{margin:0;padding:0}',
     '.tq-og__muted{font-size:.875em;opacity:.85}',
+    // Order limits under the total: dimmed, they cannot be read on a mid-gray page.
+    '.tq-og__hints p{opacity:1}',
     '.tq-og__groups{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0 16px;border:0;min-width:0}',
     '.tq-og__groups legend{padding:0;margin:0 0 8px;font-size:.875em;font-weight:600}',
     `.tq-og__group{min-height:44px;padding:0 16px;font:inherit;font-size:.9375em;color:inherit;background:transparent;border:1px solid ${LINE};border-radius:var(--tq-btn-radius,4px);cursor:pointer}`,
@@ -675,7 +677,7 @@
     fix.appendChild(fixButton);
     fix.appendChild(fixMore);
     sums.appendChild(fix);
-    const hints = el('div');
+    const hints = el('div', 'tq-og__hints');
     sums.appendChild(hints);
     foot.appendChild(sums);
     const actions = el('div', 'tq-og__actions');

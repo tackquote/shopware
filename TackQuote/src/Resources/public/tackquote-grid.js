@@ -269,16 +269,52 @@
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
 
+    /** The shared grid's message colors, on a light and on a dark page. */
+    const MESSAGES = {
+        good: [[27, 110, 60, 1], [143, 216, 168, 1]],
+        bad: [[179, 38, 30, 1], [255, 180, 171, 1]],
+        warn: [[138, 75, 0, 1], [255, 204, 128, 1]],
+    };
+
+    /**
+     * The line around the boxes. The shared grid's own, gray at 40%, is 1.6:1 on a white page and
+     * vanishes on a mid-gray one. Under 1.3:1 it is the text's color, as light as 3:1 allows
+     * (WCAG 1.4.11); anywhere else null, and the grid's own line stays.
+     */
+    function border(text, page) {
+        function over(c, strength) {
+            return [0, 1, 2]
+                .map(function (i) {
+                    return Math.round(c[i] * strength + page[i] * (1 - strength));
+                })
+                .concat(1);
+        }
+        if (contrast(over([127, 127, 127], 0.4), page) >= 1.3) return null;
+        let twentieths = 8;
+        while (twentieths < 20 && contrast(over(text, twentieths / 20), page) < 3) twentieths += 1;
+        return over(text, twentieths / 20);
+    }
+
     /** The theme's colors where they can be read, black or white where not. */
     function palette(theme) {
         const page = theme.page || [255, 255, 255, 1];
         const black = [0, 0, 0, 1];
         const white = [255, 255, 255, 1];
         const ink = contrast(white, page) > contrast(black, page) ? white : black;
+        const text = contrast(theme.text, page) >= 4.5 ? theme.text : ink;
         const usable = contrast(theme.words, theme.fill) >= 4.5 && contrast(theme.fill, page) >= 3;
+        // On a mid-gray page green, red and amber cannot be read: the message is in the text's color.
+        function message(name) {
+            const own = MESSAGES[name][ink === white ? 1 : 0];
+            return contrast(own, page) >= 4.5 ? own : ink;
+        }
         return {
             page: page,
-            text: contrast(theme.text, page) >= 4.5 ? theme.text : ink,
+            good: message('good'),
+            bad: message('bad'),
+            warn: message('warn'),
+            line: border(text, page),
+            text: text,
             accent: usable ? theme.fill : ink,
             onAccent: usable ? theme.words : page,
             dark: ink === white,
@@ -293,10 +329,11 @@
             page = c && c[3] === 1 ? c : null;
         }
         const button = document.querySelector('.btn-buy') || document.querySelector('.btn-primary');
+        const own = window.getComputedStyle(host);
         const look = button ? window.getComputedStyle(button) : null;
         const p = palette({
             page: page,
-            text: color(window.getComputedStyle(host).color),
+            text: color(own.color),
             fill: look ? color(look.backgroundColor) : null,
             words: look ? color(look.color) : null,
         });
@@ -306,6 +343,11 @@
         const vars = {
             '--tq-bg': css(p.page),
             '--tq-color': css(p.text),
+            '--tq-good': css(p.good),
+            '--tq-bad': css(p.bad),
+            '--tq-warn': css(p.warn),
+            // A theme that sets its own keeps it.
+            '--tq-input-border': p.line && !own.getPropertyValue('--tq-input-border').trim() ? css(p.line) : '',
             '--tq-accent': css(p.accent),
             '--tq-accent-text': css(p.onAccent),
             '--tq-btn-radius': look ? look.borderTopLeftRadius : '',
@@ -419,7 +461,7 @@
 
     // Node tests load this file without a page; browsers have no `module`.
     if (typeof module === 'object' && module && module.exports) {
-        module.exports = { cartOf: cartOf, color: color, merged: merged, moneyIn: moneyIn, palette: palette, toLines: toLines, translator: translator };
+        module.exports = { cartOf: cartOf, color: color, dress: dress, merged: merged, moneyIn: moneyIn, palette: palette, toLines: toLines, translator: translator };
         return;
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

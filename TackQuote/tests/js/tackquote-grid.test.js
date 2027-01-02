@@ -83,16 +83,82 @@ test('theme colors are used only where they can be read', () => {
     assert.equal(api.palette({ page: [10, 10, 10, 1] }).dark, true);
 });
 
+test('green, red and amber are used only where they can be read', () => {
+    // WCAG 2 contrast, worked out here on its own.
+    const light = (c) => {
+        const [r, g, b] = c.map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const on = (gray) => {
+        const p = api.palette({ page: [gray, gray, gray, 1], text: null, fill: null, words: null });
+        return [p.good, p.bad, p.warn].map((c) => c.slice(0, 3));
+    };
+    for (let gray = 0; gray <= 255; gray++) {
+        for (const c of on(gray)) {
+            const pair = [light(c), light([gray, gray, gray])];
+            const ratio = Math.max(...pair) / Math.min(...pair);
+            assert.ok(ratio >= 4.5, `${c} on gray ${gray} is ${ratio.toFixed(2)}:1`);
+        }
+    }
+
+    // On a white and on a black page they are the shared grid's own.
+    const sheet = fs.readFileSync(path.join(__dirname, '../../src/Resources/public/option-grid.js'), 'utf8');
+    ['good', 'bad', 'warn'].forEach((name, i) => {
+        const own = [...sheet.matchAll(new RegExp(`var\\(--tq-${name},#(\\w{6})\\)`, 'g'))].map((m) =>
+            m[1].match(/../g).map((hex) => parseInt(hex, 16))
+        );
+        assert.deepEqual(own, [on(255)[i], on(0)[i]], name);
+    });
+});
+
+test("the boxes' lines can be seen on a mid-gray page and are today's anywhere else", () => {
+    document.querySelector = () => null;
+    // WCAG 2 contrast, worked out here on its own.
+    const light = (c) => {
+        const [r, g, b] = c.map((n) => (n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const ratio = (a, b) => Math.max(light(a), light(b)) / Math.min(light(a), light(b));
+    const rgb = (c) => `rgb(${c.join(', ')})`;
+    // What the page's script puts on the grid for the boxes; `own` is a theme's.
+    const line = (page, text, own = '') => {
+        const set = {};
+        window.getComputedStyle = () => ({ backgroundColor: rgb(page), color: rgb(text), getPropertyValue: () => own });
+        api.dress({ parentElement: null, style: { setProperty: (name, value) => (set[name] = value) } });
+        assert.ok(set['--tq-bg'], 'the page was read');
+        return set['--tq-input-border'];
+    };
+    // The shared grid's own line on that page: gray at 40%.
+    const sheet = fs.readFileSync(path.join(__dirname, '../../src/Resources/public/option-grid.js'), 'utf8');
+    assert.ok(sheet.includes("'var(--tq-input-border,rgba(127,127,127,.4))'"), 'the line this test is about');
+    const today = (page) => ratio(page.map((n) => Math.round(127 * 0.4 + n * 0.6)), page);
+    const check = (page, text) => {
+        const now = line(page, text);
+        if (today(page) >= 1.3) assert.equal(now, undefined, `${page} keeps today's line`);
+        else assert.ok(now && ratio(now.match(/\d+/g).map(Number), page) >= 3, `${now} on ${page}`);
+    };
+    for (let gray = 0; gray <= 255; gray++) for (const text of [0, 51, 255]) check([gray, gray, gray], [text, text, text]);
+    for (let n = 0; n < 216; n++) check([n % 6, Math.floor(n / 6) % 6, Math.floor(n / 36)].map((c) => c * 51), [34, 34, 34]);
+
+    // White, light and dark pages are not touched; mid-gray ones are.
+    for (const gray of [0, 17, 34, 51, 68, 204, 221, 238, 245, 255])
+        assert.equal(line([gray, gray, gray], [0, 0, 0]), undefined, `gray ${gray}`);
+    for (const gray of [96, 112, 128, 136, 153, 170]) assert.ok(line([gray, gray, gray], [0, 0, 0]), `gray ${gray}`);
+    // A theme's own line stays.
+    assert.equal(line([128, 128, 128], [0, 0, 0], ' #123456'), undefined);
+});
+
 test('the page gives the shared grid everything it calls', async () => {
     const js = (file) => fs.readFileSync(path.join(__dirname, '../../src/Resources/public', file), 'utf8');
     const called = [...new Set([...js('option-grid.js').matchAll(/\bctx\.(\w+)\(/g)].map((m) => m[1]))];
     assert.ok(called.includes('canCart') && called.includes('quote'), 'the names were read');
 
     let given = null;
+    const set = {};
     const host = {
         getAttribute: (name) => name,
         setAttribute() {},
-        style: { setProperty() {} },
+        style: { setProperty: (name, value) => (set[name] = value) },
         parentElement: null,
         remove() {
             throw new Error('the grid was taken off the page');
@@ -108,7 +174,7 @@ test('the page gives the shared grid everything it calls', async () => {
     };
     const window = {
         TackQuoteOptionGrid: { mount: (_, ctx) => (given = ctx) },
-        getComputedStyle: () => ({ backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(0, 0, 0)' }),
+        getComputedStyle: () => ({ backgroundColor: 'rgb(136, 136, 136)', color: 'rgb(0, 0, 0)', getPropertyValue: () => '' }),
     };
     const document = {
         readyState: 'complete',
@@ -125,4 +191,5 @@ test('the page gives the shared grid everything it calls', async () => {
     // `swatchOf` may be left out; the shared grid asks first.
     const missing = [...called, 'openQuote'].filter((name) => typeof given[name] !== 'function');
     assert.deepEqual(missing, ['swatchOf']);
+    for (const name of ['--tq-good', '--tq-bad', '--tq-warn']) assert.equal(set[name], 'rgb(0, 0, 0)', name);
 });
