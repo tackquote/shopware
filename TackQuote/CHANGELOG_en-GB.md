@@ -1,3 +1,9 @@
+# 0.7.4
+
+* Fixed: in a German shop the quote button and the title of the quote window are German. Before, they
+  read "Request a Quote" in every language. A button label you entered yourself is still shown as you
+  wrote it, in every language.
+
 # 0.7.3
 
 * Fixed: when TackQuote refuses a quote request, the shopper reads your shop's own sentence with the
