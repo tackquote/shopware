@@ -5,6 +5,7 @@ namespace TackQuote\TackQuote\Test\Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -15,8 +16,11 @@ use TackQuote\TackQuote\Service\TackQuoteApiClient;
  * Lane n10: the shopper error line (G4) and the lifecycle notice (G2).
  *
  * Mutation targets (each must turn this file red, then be restored):
- *   L1  shopperMessage() returns the message for every status      -> testOnlyA400Or422...
- *   L2  the key route's 4xx/5xx rejection loses its status          -> testAKeyRoute422...
+ *   L1  shopperMessage(): drop the status check                     -> testOnlyA400Or422...
+ *       shopperMessage(): drop `$fields !== [] ||`, or return
+ *       $message at the end                                         -> testRawTextIsNeverShown
+ *   L2  the client loses the status, the fields or the logged text  -> testARefusalKeepsItsFields...
+ *   L5  QuoteRequestController: show $e->getMessage()               -> QuoteRequestControllerLogicTest
  *   L3  notifyLifecycle() drops the capability check                -> testAnOlderTackQuote...
  *   L4  notifyLifecycle() lets a transport error escape             -> testATransportError...
  */
@@ -28,9 +32,9 @@ class ShopperErrorAndLifecycleTest extends TestCase
     private array $sent = [];
 
     /** @param array<string, array{0: int, 1: string}|\Throwable> $routes URL suffix => [status, body] */
-    private function client(array $routes): TackQuoteApiClient
+    private function client(array $routes, ?LoggerInterface $logger = null, string $apiKey = 'tk_test'): TackQuoteApiClient
     {
-        $config = ['tenantSlug' => 'demo', 'apiUrl' => 'http://api:3001/v1', 'apiKey' => 'tk_test'];
+        $config = ['tenantSlug' => 'demo', 'apiUrl' => 'http://api:3001/v1', 'apiKey' => $apiKey];
         $systemConfig = $this->createStub(SystemConfigService::class);
         $systemConfig->method('get')->willReturnCallback(
             static fn (string $key) => $config[str_replace('TackQuote.config.', '', $key)] ?? null
@@ -57,54 +61,122 @@ class ShopperErrorAndLifecycleTest extends TestCase
             return new MockResponse('{}', ['http_code' => 500]);
         });
 
-        return new TackQuoteApiClient($http, $systemConfig);
+        return new TackQuoteApiClient($http, $systemConfig, $logger);
     }
 
-    /** @return iterable<string, array{int, bool}> */
-    public static function statuses(): iterable
+    /** The English sentences the shop really has. */
+    private static function trans(string $snippet, array $parameters): string
     {
-        yield 'no answer' => [0, false];
-        yield '400' => [400, true];
-        yield '422' => [422, true];
-        yield '401' => [401, false];
-        yield '403' => [403, false];
-        yield '404' => [404, false];
-        yield '500' => [500, false];
-        yield '503' => [503, false];
+        static $texts;
+        $texts ??= json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/src/Resources/snippet/en_GB/storefront.en-GB.json'), true);
+        $text = $texts;
+        foreach (explode('.', $snippet) as $key) {
+            $text = $text[$key];
+        }
+
+        return strtr($text, $parameters);
     }
 
-    #[DataProvider('statuses')]
-    public function testOnlyA400Or422ReachesTheShopper(int $status, bool $shown): void
+    /** @param list<string> $fields */
+    private static function shown(string $message, int $status = 400, array $fields = []): string
     {
-        $e = new QuoteRequestRejectedException('Plan limit reached', $status);
-        static::assertSame($shown ? 'Plan limit reached' : null, $e->shopperMessage());
+        return (new QuoteRequestRejectedException($message, $status, fields: $fields))->shopperMessage(self::trans(...));
     }
 
-    public function testAKeyRoute422KeepsItsStatusAndMessage(): void
+    private const GENERAL = 'We could not send your quote request right now. Please try again later or contact the store.';
+
+    #[DataProvider('otherStatuses')]
+    public function testOnlyA400Or422SaysMore(int $status): void
     {
-        $client = $this->client([
-            '/integrations/shopware/quote-requests' => [422, '{"statusCode":422,"message":["Industry is required."]}'],
-        ]);
-        try {
-            $client->submitQuoteRequest(['firstName' => 'Ada', 'email' => 'ada@example.com'], [['name' => 'X', 'quantity' => 1]], '');
-            static::fail('expected a rejection');
-        } catch (QuoteRequestRejectedException $e) {
-            static::assertSame(422, $e->status);
-            static::assertSame('Industry is required.', $e->shopperMessage());
+        static::assertSame(self::GENERAL, self::shown('Industry is required.', $status, ['email']));
+    }
+
+    /** @return iterable<array{int}> */
+    public static function otherStatuses(): iterable
+    {
+        foreach ([0, 401, 403, 404, 500, 503] as $status) {
+            yield [$status];
         }
     }
 
-    public function testAKeyRoute500IsNotShownToTheShopper(): void
+    public function testTheFieldsAreNamedAsOnTheForm(): void
     {
-        $client = $this->client([
-            '/integrations/shopware/quote-requests' => [500, '{"statusCode":500,"message":"Internal server error"}'],
-        ]);
-        try {
-            $client->submitQuoteRequest(['firstName' => 'Ada', 'email' => 'ada@example.com'], [['name' => 'X', 'quantity' => 1]], '');
-            static::fail('expected a rejection');
-        } catch (QuoteRequestRejectedException $e) {
-            static::assertSame(500, $e->status);
-            static::assertNull($e->shopperMessage());
+        static::assertSame('A valid email address is required.', self::shown('x', 400, ['note', 'buyerEmail']));
+        static::assertSame('A valid email address is required.', self::shown('x', 422, ['email']));
+        static::assertSame(
+            'Please check these details. They may be missing, too long or not valid: First name, Company, Message, Details the store asks for.',
+            self::shown('x', 422, ['customFields.a', 'note', 'message', 'lineItems.0.name', 'companyName', 'company', 'firstName'])
+        );
+    }
+
+    public function testRawTextIsNeverShown(): void
+    {
+        static::assertSame(self::GENERAL, self::shown('The widget is required.', 400, ['items']));
+        static::assertSame(self::GENERAL, self::shown('The widget is required.', 400, ['']));
+        foreach (['buyerEmail is required', 'Invalid tenant', 'Plan limit reached', '', str_repeat('Industry is required. ', 60)] as $message) {
+            static::assertSame(self::GENERAL, self::shown($message));
+        }
+    }
+
+    public function testWhatTheSellerAsksForIsShown(): void
+    {
+        foreach (['Industry is required.', 'Industry is required. Terms must be accepted.', 'Size must be one of: 1, 2.5.'] as $message) {
+            static::assertSame($message, self::shown($message));
+        }
+        static::assertSame(
+            'This store sells to businesses only. Please enter your company name.',
+            self::shown('A company name is required to register, this store sells to businesses only.')
+        );
+        static::assertStringStartsWith(
+            'Please use your company email address.',
+            self::shown('Please register with your company email address. Personal and temporary email providers are not accepted for company accounts.')
+        );
+    }
+
+    public function testEveryLanguageHasEverySentence(): void
+    {
+        $keys = [];
+        foreach (['en_GB/storefront.en-GB', 'de_DE/storefront.de-DE'] as $file) {
+            $texts = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/src/Resources/snippet/' . $file . '.json'), true);
+            $keys[] = [array_keys($texts['tackQuote']['message']), array_keys($texts['tackQuote']['form'])];
+            static::assertStringContainsString('%fields%', $texts['tackQuote']['message']['checkFields']);
+        }
+        static::assertSame($keys[0], $keys[1]);
+    }
+
+    /** @return iterable<string, array{string, string, list<string>}> */
+    public static function answers(): iterable
+    {
+        $raw = '"message":["buyerEmail must be an email","lineItems.0.name must be shorter than or equal to 500 characters"]';
+
+        yield 'named' => ['{' . $raw . ',"fields":[{"field":"note","message":"x"}]}', 'buyerEmail must be an email, lineItems.0.name must', ['note']];
+        yield 'an older TackQuote' => ['{' . $raw . '}', 'buyerEmail must be an email, lineItems.0.name must', ['buyerEmail', 'lineItems.0.name']];
+        yield 'a sentence' => ['{"message":"Industry is required."}', 'Industry is required.', []];
+    }
+
+    /** @param list<string> $fields */
+    #[DataProvider('answers')]
+    public function testARefusalKeepsItsFieldsAndTheLogHasTheOriginal(string $body, string $logged, array $fields): void
+    {
+        foreach (['tk_test' => '/integrations/shopware/quote-requests', '' => '/widget/quote-request'] as $key => $route) {
+            $logger = new class extends \Psr\Log\AbstractLogger {
+                public string $text = '';
+
+                public function log($level, string|\Stringable $message, array $context = []): void
+                {
+                    $this->text .= json_encode($context);
+                }
+            };
+            try {
+                $this->client([$route => [422, $body]], $logger, (string) $key)
+                    ->submitQuoteRequest(['firstName' => 'Ada', 'email' => 'ada@example.com'], [['name' => 'X', 'quantity' => 1]], '');
+                static::fail('expected a rejection');
+            } catch (QuoteRequestRejectedException $e) {
+                static::assertSame(422, $e->status);
+                static::assertSame($fields, $e->fields);
+                static::assertStringStartsWith($logged, $e->getMessage());
+            }
+            static::assertStringContainsString(explode(',', $logged)[0], $logger->text, $route);
         }
     }
 

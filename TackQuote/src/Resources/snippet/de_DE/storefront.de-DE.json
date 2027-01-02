@@ -8,6 +8,7 @@
       "company": "Firma",
       "quantity": "Menge",
       "message": "Nachricht",
+      "details": "Angaben, die der Shop benötigt",
       "submit": "Anfrage senden"
     },
     "message": {
@@ -17,7 +18,11 @@
       "networkError": "Der Angebotsdienst ist nicht erreichbar. Bitte versuchen Sie es erneut.",
       "requiredFields": "Vorname und E-Mail-Adresse sind erforderlich.",
       "productUnavailable": "Für dieses Produkt kann kein Angebot angefordert werden.",
-      "unavailable": "Ihre Angebotsanfrage konnte gerade nicht gesendet werden. Bitte versuchen Sie es später erneut oder wenden Sie sich an den Shop."
+      "unavailable": "Ihre Angebotsanfrage konnte gerade nicht gesendet werden. Bitte versuchen Sie es später erneut oder wenden Sie sich an den Shop.",
+      "emailInvalid": "Eine gültige E-Mail-Adresse ist erforderlich.",
+      "checkFields": "Bitte prüfen Sie diese Angaben. Sie fehlen, sind zu lang oder ungültig: %fields%.",
+      "companyOnly": "Dieser Shop verkauft nur an Unternehmen. Bitte geben Sie Ihren Firmennamen ein.",
+      "workEmail": "Bitte verwenden Sie Ihre geschäftliche E-Mail-Adresse. Private und temporäre E-Mail-Adressen werden hier nicht angenommen."
     },
     "button": {
       "label": "Angebot anfordern"

@@ -8,6 +8,7 @@
       "company": "Company",
       "quantity": "Quantity",
       "message": "Message",
+      "details": "Details the store asks for",
       "submit": "Submit request"
     },
     "message": {
@@ -17,7 +18,11 @@
       "networkError": "Could not reach the quote service. Please try again.",
       "requiredFields": "First name and email are required.",
       "productUnavailable": "This product is not available for quoting.",
-      "unavailable": "We could not send your quote request right now. Please try again later or contact the store."
+      "unavailable": "We could not send your quote request right now. Please try again later or contact the store.",
+      "emailInvalid": "A valid email address is required.",
+      "checkFields": "Please check these details. They may be missing, too long or not valid: %fields%.",
+      "companyOnly": "This store sells to businesses only. Please enter your company name.",
+      "workEmail": "Please use your company email address. Personal and temporary email addresses are not accepted here."
     },
     "button": {
       "label": "Request a Quote"

@@ -288,8 +288,9 @@ class TackQuoteApiClient
             return null;
         }
         if ($status >= 400) {
-            $this->logger?->warning('TackQuote quote-request rejected', ['status' => $status]);
-            throw new QuoteRequestRejectedException(self::serverMessage($data, 'TackQuote rejected the quote request.'), $status);
+            $message = self::serverMessage($data, 'TackQuote rejected the quote request.');
+            $this->logger?->warning('TackQuote quote-request rejected', ['status' => $status, 'message' => $message]);
+            throw new QuoteRequestRejectedException($message, $status, fields: self::refusedFields($data));
         }
         $quoteNumber = isset($data['quoteNumber']) ? (string) $data['quoteNumber'] : '';
         if ($quoteNumber === '') {
@@ -442,7 +443,8 @@ class TackQuoteApiClient
             // A 2xx carrying success:false is a refusal TackQuote worded for the shopper.
             throw new QuoteRequestRejectedException(
                 self::serverMessage($data, 'TackQuote rejected the quote request.'),
-                $status >= 400 ? $status : 422
+                $status >= 400 ? $status : 422,
+                fields: self::refusedFields($data),
             );
         }
 
@@ -571,5 +573,29 @@ class TackQuoteApiClient
         }
 
         return is_string($message) && trim($message) !== '' ? $message : $fallback;
+    }
+
+    /**
+     * The fields an answer refuses, by their path in the request. Such an answer has a list for a
+     * `message`, written for developers. An older TackQuote sends only that list, where each text
+     * starts with the path.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return list<string> Empty when the message is a sentence written for people.
+     */
+    private static function refusedFields(array $data): array
+    {
+        $fields = [];
+        foreach (is_array($data['fields'] ?? null) ? $data['fields'] : [] as $field) {
+            $fields[] = is_array($field) && is_string($field['field'] ?? null) ? $field['field'] : '';
+        }
+        if ($fields === [] && is_array($data['message'] ?? null)) {
+            foreach ($data['message'] as $text) {
+                $fields[] = is_string($text) ? explode(' ', $text)[0] : '';
+            }
+        }
+
+        return $fields;
     }
 }
