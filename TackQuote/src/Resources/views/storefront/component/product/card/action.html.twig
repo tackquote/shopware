@@ -26,11 +26,16 @@
 {% block component_product_box_action_buy %}
     {% if tackquote_quote_only() %}
         {% block tackquote_product_box_action_quote %}
+            {#
+              The seller's own text, else the snippet in the shopper's language. Up to 0.7.3 "Request a
+              Quote" was the default of the setting, so every shop has it stored: it means "not set".
+            #}
+            {% set tackQuoteLabel = config('TackQuote.config.buttonLabel')|default('')|trim %}
             <div class="d-grid">
                 <a href="{{ seoUrl('frontend.detail.page', {productId: id}) }}"
                    class="btn btn-outline-primary btn-detail tack-quote-listing-link"
                    title="{{ 'tackQuote.button.label'|trans|striptags }}">
-                    {{ config('TackQuote.config.buttonLabel')|default('tackQuote.button.label'|trans) }}
+                    {{ tackQuoteLabel in ['', 'Request a Quote'] ? 'tackQuote.button.label'|trans : tackQuoteLabel }}
                 </a>
             </div>
         {% endblock %}

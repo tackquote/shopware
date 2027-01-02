@@ -3,6 +3,7 @@
 namespace TackQuote\TackQuote\Test\Resources;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinderInterface;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -195,14 +196,14 @@ class QuoteCtaRendersWithCartDisabledTest extends TestCase
         ];
     }
 
-    private function renderBuyWidget(bool $quoteOnly, bool $enableButton, bool $grid = false, ?string $parentId = null): string
+    private function renderBuyWidget(bool $quoteOnly, bool $enableButton, bool $grid = false, ?string $parentId = null, ?string $label = null): string
     {
         return $this->render(
             '@TackQuote/storefront/component/buy-widget/buy-widget.html.twig',
             $quoteOnly,
             [
                 'TackQuote.config.enableButton' => $enableButton,
-                'TackQuote.config.buttonLabel' => 'Request a Quote',
+                'TackQuote.config.buttonLabel' => $label,
                 'core.cart.wishlistEnabled' => false,
                 'core.listing.showReview' => false,
                 'core.basicInformation.shippingPaymentInfoPage' => 'cms-page-id',
@@ -292,16 +293,52 @@ class QuoteCtaRendersWithCartDisabledTest extends TestCase
         static::assertStringNotContainsString('tackquote-grid', $this->renderBuyWidget(false, true, false, 'parent'));
     }
 
-    private function renderListingCard(bool $quoteOnly): string
+    private function renderListingCard(bool $quoteOnly, ?string $label = null): string
     {
         return $this->render(
             '@TackQuote/storefront/component/product/card/action.html.twig',
             $quoteOnly,
             [
                 'core.listing.allowBuyInListing' => true,
-                'TackQuote.config.buttonLabel' => 'Request a Quote',
+                'TackQuote.config.buttonLabel' => $label,
             ]
         );
+    }
+
+    /**
+     * The button, the dialog's title and the listing link show the shopper's language unless the
+     * seller entered a text. `trans` is stubbed to answer the snippet's key.
+     */
+    #[DataProvider('labels')]
+    public function testTheButtonTextFollowsTheShoppersLanguage(?string $saved, string $shown): void
+    {
+        $widget = $this->renderBuyWidget(quoteOnly: false, enableButton: true, label: $saved);
+        static::assertMatchesRegularExpression('~js-tack-quote-open"[^>]*>\s*' . $shown . '\s*</button>~', $widget);
+        static::assertMatchesRegularExpression('~class="modal-title"[^>]*>\s*' . $shown . '\s*</h5>~', $widget);
+        static::assertMatchesRegularExpression(
+            '~tack-quote-listing-link"[^>]*>\s*' . $shown . '\s*</a>~',
+            $this->renderListingCard(quoteOnly: true, label: $saved)
+        );
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function labels(): iterable
+    {
+        yield 'never saved' => [null, 'tackQuote\.button\.label'];
+        yield 'emptied' => [' ', 'tackQuote\.button\.label'];
+        yield 'the old default, stored by every install up to 0.7.3' => ['Request a Quote', 'tackQuote\.button\.label'];
+        yield 'the seller\'s own text' => ['Preis <anfragen>', 'Preis &lt;anfragen&gt;'];
+    }
+
+    /** A default would be stored at installation and beat the snippet again. */
+    public function testTheButtonTextHasNoDefault(): void
+    {
+        $config = simplexml_load_file(TACKQUOTE_PLUGIN_ROOT . '/src/Resources/config/config.xml');
+        static::assertInstanceOf(\SimpleXMLElement::class, $config);
+        static::assertCount(1, $config->xpath('//input-field[name="buttonLabel"]') ?: []);
+        static::assertCount(0, $config->xpath('//input-field[name="buttonLabel"]/defaultValue') ?: []);
     }
 
     /**
