@@ -1,3 +1,8 @@
+# 0.7.2
+
+* Fixed: long option names in the size and color grid wrap and can be read in full. Before, they
+  were cut with three dots.
+
 # 0.7.1
 
 * Fixed: messages, order limits and quantity boxes of the size and color grid can now be read on
