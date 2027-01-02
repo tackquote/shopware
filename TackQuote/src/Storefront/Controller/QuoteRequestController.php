@@ -160,7 +160,7 @@ class QuoteRequestController extends StorefrontController
         foreach ($chosen as [$product, $quantity]) {
             $items[] = [
                 // All four resolved from $product, never from the request body.
-                'name' => (string) ($product->getTranslation('name') ?? $product->getName() ?? ''),
+                'name' => self::lineName($product),
                 'sku' => (string) $product->getProductNumber(),
                 'quantity' => $quantity,
                 // The price the cart would charge, with the seller's switch on as with it off.
@@ -179,6 +179,24 @@ class QuoteRequestController extends StorefrontController
         }
 
         return $items;
+    }
+
+    /**
+     * "Shirt (Red, S)": the product with the options of this variant, in the shopper's language
+     * and the shop's order. Variants share one name, so without them a line says only which
+     * number was asked for. TackQuote takes options in the name and finds the product by its id
+     * and number, which stay as they are.
+     */
+    private static function lineName(SalesChannelProductEntity $product): string
+    {
+        $name = (string) ($product->getTranslation('name') ?? $product->getName() ?? '');
+        $options = array_filter(
+            array_map(static fn (mixed $one): string => trim((string) ($one['option'] ?? '')), $product->getVariation()),
+            static fn (string $option): bool => $option !== ''
+        );
+
+        // 500 characters is what TackQuote accepts.
+        return mb_substr($options === [] ? $name : $name . ' (' . implode(', ', $options) . ')', 0, 500);
     }
 
     /**
@@ -202,6 +220,9 @@ class QuoteRequestController extends StorefrontController
 
         $criteria = new Criteria([mb_strtolower($productId)]);
         $criteria->addAssociation('prices');
+        // The chosen options with their translated names, as Shopware's cart loads them
+        // (Content/Product/Cart/ProductGateway.php).
+        $criteria->addAssociation('options.group');
 
         $product = $this->productRepository->search($criteria, $context)->first();
 

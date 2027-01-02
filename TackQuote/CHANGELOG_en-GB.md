@@ -2,6 +2,8 @@
 
 * Fixed: messages, order limits and quantity boxes of the size and color grid can now be read on
   gray page backgrounds. White, light and dark pages look as before.
+* Fixed: a quote request names the chosen options of a variant, such as "Shirt (Red, S)", in the
+  shopper's language. Before, it had only the product's name and number.
 
 # 0.7.0
 
