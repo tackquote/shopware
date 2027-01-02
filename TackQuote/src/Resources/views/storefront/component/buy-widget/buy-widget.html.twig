@@ -38,6 +38,9 @@
     {% if not tackquote_quote_only() %}
         {{ parent() }}
     {% endif %}
+    {# A buy box on a shop page loads this part anew when another variant is chosen, and leaves
+       the quote form below it as it was: the form reads here which variant it is for. #}
+    <span class="js-tack-quote-product" data-product-id="{{ product.id }}" hidden>{{ product.translated.name|default(product.name) }}</span>
 {% endblock %}
 
 {% block buy_widget %}
@@ -135,7 +138,7 @@
                         </div>
 
                         <div class="modal-body">
-                            <p class="text-muted small mb-3">{{ product.translated.name|default(product.name) }}</p>
+                            <p class="js-tack-quote-name text-muted small mb-3">{{ product.translated.name|default(product.name) }}</p>
 
                             <div class="js-tack-quote-error alert alert-danger d-none" role="alert"></div>
                             <div class="js-tack-quote-success alert alert-success d-none" role="status"></div>
@@ -211,9 +214,33 @@
                             el.classList.remove('d-none');
                         }
 
+                        // The text goes too, so that only the newest message is in the page.
                         function hide(el) {
+                            el.textContent = '';
                             el.classList.add('d-none');
                         }
+
+                        // As many as the shopper set beside the buy button, until they change
+                        // it in this form.
+                        var quantity = form.querySelector('[name="quantity"]');
+                        var ownQuantity = false;
+                        quantity.addEventListener('input', function () {
+                            ownQuantity = true;
+                        });
+                        root.addEventListener('show.bs.modal', function () {
+                            var buyBox = root.closest('[data-buy-box]');
+                            var chosen = buyBox && buyBox.querySelector('.js-tack-quote-product');
+                            if (chosen) {
+                                root.setAttribute('data-product-id', chosen.getAttribute('data-product-id'));
+                                root.querySelector('.js-tack-quote-name').textContent = chosen.textContent;
+                            }
+                            var box = document.querySelector('[name="lineItems['
+                                + root.getAttribute('data-product-id') + '][quantity]"]:not([type="hidden"])');
+                            var wanted = box ? parseInt(box.value, 10) : 0;
+                            if (!ownQuantity && wanted > 0) {
+                                quantity.value = String(wanted);
+                            }
+                        });
 
                         form.addEventListener('submit', function (evt) {
                             evt.preventDefault();

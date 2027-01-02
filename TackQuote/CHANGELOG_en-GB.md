@@ -1,3 +1,14 @@
+# 0.7.2
+
+* Fixed: long option names in the size and color grid wrap and can be read in full. Before, they
+  were cut with three dots.
+* Fixed: on a gray page the small text of the grid can be read, and the grid's message no longer
+  touches the buttons above it.
+* Fixed: in a buy box on a shop page, the quote is for the variant chosen there. Before, it stayed
+  the one the page was opened with.
+* Fixed: the quote form starts with the quantity the shopper set on the product page, until they
+  change it in the form, and shows only the newest message.
+
 # 0.7.1
 
 * Fixed: messages, order limits and quantity boxes of the size and color grid can now be read on

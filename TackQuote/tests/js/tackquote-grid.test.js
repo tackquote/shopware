@@ -148,6 +148,84 @@ test("the boxes' lines can be seen on a mid-gray page and are today's anywhere e
     assert.equal(line([128, 128, 128], [0, 0, 0], ' #123456'), undefined);
 });
 
+test("the quote form follows the page's quantity and shows one message", async () => {
+    const twig = fs.readFileSync(
+        path.join(__dirname, '../../src/Resources/views/storefront/component/buy-widget/buy-widget.html.twig'),
+        'utf8'
+    );
+    const script = twig.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const node = (more) => {
+        const hidden = new Set(['d-none']);
+        return {
+            on: {},
+            textContent: '',
+            hidden,
+            classList: { add: (c) => hidden.add(c), remove: (c) => hidden.delete(c) },
+            addEventListener(name, fn) { this.on[name] = fn; },
+            ...more,
+        };
+    };
+    const own = node({ value: '1' });
+    const form = node({ querySelector: (what) => (what === '[name="quantity"]' ? own : null) });
+    const parts = { form, error: node(), success: node(), submit: node(), name: node() };
+    let buyBox = null;
+    const data = { 'data-product-id': 'p1', 'data-endpoint': '/quote', 'data-msg-success': 'Sent', 'data-msg-network-error': 'No answer' };
+    const root = node({
+        dataset: {},
+        dispatchEvent() {},
+        getAttribute: (name) => data[name],
+        setAttribute: (name, value) => { data[name] = value; },
+        closest: (what) => (what === '[data-buy-box]' ? buyBox : null),
+        querySelector: (what) => parts[what.replace('.js-tack-quote-', '')],
+    });
+    const box = { value: '4' };
+    let answer = { success: true };
+    vm.runInNewContext(script, {
+        document: {
+            readyState: 'complete',
+            querySelectorAll: () => [root],
+            querySelector: (what) => (what === '[name="lineItems[p1][quantity]"]:not([type="hidden"])' ? box : null),
+        },
+        URLSearchParams,
+        FormData: class { *[Symbol.iterator]() { yield ['quantity', own.value]; } },
+        CustomEvent: class {},
+        fetch: async () => {
+            if (!answer) throw new Error('offline');
+            return { json: async () => answer };
+        },
+    });
+    for (const wanted of ['4', '7']) {
+        box.value = wanted;
+        root.on['show.bs.modal']();
+        assert.equal(own.value, wanted);
+    }
+    own.value = '2';
+    own.on.input();
+    root.on['show.bs.modal']();
+    assert.equal(own.value, '2');
+
+    const send = async () => {
+        form.on.submit({ preventDefault() {} });
+        await new Promise((resolve) => setImmediate(resolve));
+        return [parts.error, parts.success].map((el) => [el.textContent, el.hidden.has('d-none')]);
+    };
+    assert.deepEqual(await send(), [['', true], ['Sent', false]]);
+    answer = { success: false, message: 'Email missing' };
+    assert.deepEqual(await send(), [['Email missing', false], ['', true]]);
+    answer = null;
+    assert.deepEqual(await send(), [['No answer', false], ['', true]]);
+
+    // A buy box on a shop page: another variant was chosen there.
+    buyBox = {
+        querySelector: (what) => (what === '.js-tack-quote-product'
+            ? { textContent: 'Shirt', getAttribute: (name) => ({ 'data-product-id': 'p2' })[name] }
+            : null),
+    };
+    root.on['show.bs.modal']();
+    assert.deepEqual([data['data-product-id'], parts.name.textContent], ['p2', 'Shirt']);
+    assert.match(twig.slice(twig.indexOf('{% block buy_widget_buy_form %}')), /^[\s\S]*?endif %}[\s\S]*?class="js-tack-quote-product" data-product-id="{{ product\.id }}"[\s\S]*?endblock/);
+});
+
 test('the page gives the shared grid everything it calls', async () => {
     const js = (file) => fs.readFileSync(path.join(__dirname, '../../src/Resources/public', file), 'utf8');
     const called = [...new Set([...js('option-grid.js').matchAll(/\bctx\.(\w+)\(/g)].map((m) => m[1]))];
