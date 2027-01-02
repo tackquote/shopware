@@ -63,7 +63,8 @@
             <name>buttonLabel</name>
             <label>Button label</label>
             <label lang="de-DE">Button-Beschriftung</label>
-            <defaultValue>Request a Quote</defaultValue>
+            <helpText>Leave this empty to show the text in the shopper's language, such as "Request a Quote" or "Angebot anfordern". You can change that text under Settings, Snippets (tackQuote.button.label). A text you enter here is shown in every language.</helpText>
+            <helpText lang="de-DE">Leer lassen, um den Text in der Sprache des Kunden anzuzeigen, zum Beispiel "Angebot anfordern". Diesen Text können Sie unter Einstellungen, Textbausteine ändern (tackQuote.button.label). Ein hier eingegebener Text gilt für alle Sprachen.</helpText>
         </input-field>
     </card>
 

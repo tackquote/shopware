@@ -91,6 +91,11 @@
           buy widgets on one page, and duplicate ids would make every trigger open the first
           modal.
         #}
+        {#
+          The seller's own text, else the snippet in the shopper's language. Up to 0.7.3 "Request a
+          Quote" was the default of the setting, so every shop has it stored: it means "not set".
+        #}
+        {% set tackQuoteLabel = config('TackQuote.config.buttonLabel')|default('')|trim %}
         {% set tackModalId = 'tackQuoteModal-' ~ product.id %}
 
         <div class="tack-quote-request mt-2"
@@ -114,7 +119,7 @@
                     class="btn btn-outline-primary w-100 js-tack-quote-open"
                     data-bs-toggle="modal"
                     data-bs-target="#{{ tackModalId }}">
-                {{ config('TackQuote.config.buttonLabel')|default('tackQuote.button.label'|trans) }}
+                {{ tackQuoteLabel in ['', 'Request a Quote'] ? 'tackQuote.button.label'|trans : tackQuoteLabel }}
             </button>
             {% endif %}
 
@@ -129,7 +134,7 @@
                     <div class="modal-content">
                         <div class="modal-header">
                             <h5 class="modal-title" id="{{ tackModalId }}-title">
-                                {{ config('TackQuote.config.buttonLabel')|default('tackQuote.button.label'|trans) }}
+                                {{ tackQuoteLabel in ['', 'Request a Quote'] ? 'tackQuote.button.label'|trans : tackQuoteLabel }}
                             </h5>
                             <button type="button"
                                     class="btn-close"

@@ -393,7 +393,7 @@ Shopware Admin → **Extensions → My extensions → TackQuote → Configure**:
 | API key | From TackQuote → Settings → Developer → API Keys (permissions `quotes:write`, `orders:write` and, for the size and color grid, `storefront:read`). Sent as `X-API-Key` on the connection test, the form list, quote requests and order sync (0.6.0) — see the note below. |
 | Send orders to TackQuote | 0.6.0. Sends each order when it is placed and when its payment is marked paid. Default on; does nothing without an API key. |
 | Show "Request a Quote" button | Toggles the storefront button. Default on. |
-| Button label | Default `Request a Quote`. |
+| Button label | Empty by default: the button and the dialog show the snippet `tackQuote.button.label` in the shopper's language (English and German included). A text entered here is shown in every language. `Request a Quote`, the default up to 0.7.3, counts as empty. |
 | Show a grid of sizes and colors on products with variants | Default **off**. Needs an API key with `storefront:read`. |
 | Show prices in the grid to visitors who are not signed in | Default on. Off shows visitors no price in the grid. |
 | Count all variants of a product together toward its advanced prices | Default **off**. Changes what the shop charges. |
