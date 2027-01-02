@@ -28,7 +28,7 @@ class GridWiringTest extends TestCase
     public function testTheSharedGridFileIsTheSharedOne(): void
     {
         self::assertSame(
-            '03f4533cb3c5164b980af56cbf0afeb9d7ac3c726c27cf4282ff62b6c77dcb2e',
+            'f48e556fd5da493c888830579825a0fd0bdd10774066ccad7d07488d03093517',
             hash_file('sha256', self::RESOURCES . '/public/option-grid.js')
         );
     }

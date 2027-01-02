@@ -362,7 +362,9 @@
 
   const LINE = 'var(--tq-input-border,rgba(127,127,127,.4))';
   /** Rules between rows, lighter than a field's own border on any background. */
-  const RULE = 'rgba(127,127,127,.32)';
+  const RULE = 'var(--tq-rule,rgba(127,127,127,.32))';
+  const MUTED = 'opacity:var(--tq-muted-opacity,.85)';
+  // The page's adapter passes --tq-input-border, --tq-rule and --tq-muted-opacity on a mid-gray page.
   const SHEET = [
     '.tq-og{container-type:inline-size;clear:both;box-sizing:border-box;width:100%;max-width:var(--tq-content-max,100%);margin:32px auto;padding:0 var(--tq-content-pad-x,0);font-family:var(--tq-font,inherit);font-size:var(--tq-font-size,16px);line-height:1.5;color:var(--tq-color,inherit);text-align:start}',
     '.tq-og[data-in-column]{max-width:100%;padding:0}',
@@ -371,7 +373,7 @@
     '.tq-og__head{padding:20px 16px 0}',
     '.tq-og__title{margin:0 0 4px;font-family:var(--tq-heading-font,inherit);font-weight:var(--tq-heading-weight,600);text-transform:var(--tq-heading-transform,none);color:var(--tq-heading-color,inherit);font-size:1.25em;line-height:1.3}',
     '.tq-og p{margin:0;padding:0}',
-    '.tq-og__muted{font-size:.875em;opacity:.85}',
+    `.tq-og__muted{font-size:.875em;${MUTED}}`,
     // Order limits under the total: dimmed, they cannot be read on a mid-gray page.
     '.tq-og__hints p{opacity:1}',
     '.tq-og__groups{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0 16px;border:0;min-width:0}',
@@ -385,14 +387,16 @@
     `.tq-og tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:16px;border-top:1px solid ${RULE};background:transparent}`,
     '.tq-og th,.tq-og td{padding:0;border:0;background:transparent;text-align:start;vertical-align:top;font-size:inherit;color:inherit}',
     '.tq-og tbody th{position:sticky;top:0;z-index:1;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0;font-weight:600;background:var(--tq-bg,#fff)}',
-    '.tq-og__rowunits{font-size:.8125em;font-weight:400;opacity:.85}',
+    `.tq-og__rowunits{font-size:.8125em;font-weight:400;${MUTED}}`,
     '.tq-og .tq-og__none,.tq-og .tq-og__units{display:none}',
     '.tq-og__list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;list-style:none;margin:16px 0 0;padding:0 16px 16px}',
     '.tq-og__name{display:block;margin-bottom:4px;font-size:.8125em;font-weight:600;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.tq-og__pic{display:inline-block;flex:none;width:32px;height:32px;margin-inline-end:8px;vertical-align:middle;border:1px solid rgba(127,127,127,.32);border-radius:var(--tq-card-radius,4px);object-fit:cover;background-size:cover}',
+    // Where the boxes of a row can share their lines, a long name wraps and the boxes stay level.
+    '@supports (grid-template-rows:subgrid){.tq-og__list{row-gap:0;margin-bottom:-12px}.tq-og__list>li,.tq-og__list>li>div{display:grid;grid-template:subgrid/minmax(0,1fr);grid-row:span 3}.tq-og__list>li{margin-bottom:12px}.tq-og__list .tq-og__name{align-self:end;overflow:visible;white-space:normal;overflow-wrap:anywhere}}',
+    `.tq-og__pic{display:inline-block;flex:none;width:32px;height:32px;margin-inline-end:8px;vertical-align:middle;border:1px solid ${RULE};border-radius:var(--tq-card-radius,4px);object-fit:cover;background-size:cover}`,
     '.tq-og__pic[hidden]{display:none}',
     '.tq-og__rowname{display:inline-flex;align-items:center;min-width:0}',
-    '.tq-og__worth{display:block;font-size:.875em;opacity:.85}',
+    `.tq-og__worth{display:block;font-size:.875em;${MUTED}}`,
     '.tq-og__find{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px;padding:0 16px}',
     `.tq-og .tq-og__search{flex:0 1 320px;width:100%;height:44px;margin:0;padding:0 12px;font:inherit;font-size:16px;color:inherit;background:var(--tq-input-bg,transparent);border:1px solid ${LINE};border-radius:var(--tq-input-radius,4px);box-shadow:none}`,
     '.tq-og__more{margin:0 16px 16px}',
@@ -426,7 +430,7 @@
     '.tq-og .tq-og__fix{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px;font-size:.9375em}',
     '.tq-og .tq-og__fix[hidden]{display:none}',
     '.tq-og__fix button{color:var(--tq-color,inherit)}',
-    '.tack-quote-list-widget.tq-og-aside,#tack-fab.tq-og-aside{opacity:0;visibility:hidden;pointer-events:none}',
+    '.tq-og-aside{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
     '.tq-og__say{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:12px;font-size:.9375em}',
     '.tq-og__say:empty{display:none}',
     '.tq-og__say a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-decoration:underline}',
@@ -1117,6 +1121,8 @@
       cartButton.textContent = t(
         on === 'cart' ? 'tackquote.widget.grid_adding' : 'tackquote.widget.grid_add_all',
       );
+      // The quote cart's button may have come onto the page with these lines.
+      if (!on) keepClear();
     }
 
     /** Units of this product the store's cart holds, as last read. */
@@ -1268,29 +1274,28 @@
     if (linesNow().length) reprice(0);
 
     /*
-     * The floating quote cart is fixed over the page's corner. Where it would sit on the
-     * pinned total's buttons, they keep clear of it. On a phone the total is not pinned, so
-     * the page scrolls the buttons under it: it steps aside while they are there.
+     * The floating quote cart is fixed over one of the page's corners. Where it would sit on
+     * the pinned total, its buttons and messages keep clear of it. On a phone the total is not
+     * pinned, so the page scrolls it under the cart, which steps aside while it is there.
      */
     function keepClear() {
-      foot.style.paddingInlineEnd = '';
+      foot.style.paddingLeft = '';
+      foot.style.paddingRight = '';
       const fab = doc.querySelector(ctx.launcher || '#tack-fab');
       if (!fab) return;
       const f = fab.getBoundingClientRect();
       const pinned = global.getComputedStyle(foot).position === 'sticky';
-      const a = actions.getBoundingClientRect();
-      const over =
-        a.width > 0 &&
-        f.width > 0 &&
-        f.left < a.right &&
-        f.right > a.left &&
-        f.top < a.bottom &&
-        f.bottom > a.top;
-      fab.classList.toggle('tq-og-aside', !pinned && over);
-      if (!pinned) return;
       const b = foot.getBoundingClientRect();
-      if (f.width > 0 && f.left < b.right && f.right > b.left + b.width / 2) {
-        foot.style.paddingInlineEnd = `${Math.ceil(b.right - f.left) + 12}px`;
+      const beside = b.width > 0 && f.width > 0 && f.left < b.right && f.right > b.left;
+      fab.classList.toggle(
+        'tq-og-aside',
+        !pinned && beside && f.top < b.bottom && f.bottom > b.top,
+      );
+      if (!pinned || !beside) return;
+      if (f.left + f.right > b.left + b.right) {
+        foot.style.paddingRight = `${Math.ceil(b.right - f.left) + 12}px`;
+      } else {
+        foot.style.paddingLeft = `${Math.ceil(f.right - b.left) + 12}px`;
       }
     }
     keepClear();
