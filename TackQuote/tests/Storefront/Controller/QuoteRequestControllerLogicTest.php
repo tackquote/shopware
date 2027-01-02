@@ -10,6 +10,16 @@ use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\System\Currency\CurrencyEntity;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\HttpFoundation\Request;
+use TackQuote\TackQuote\Service\QuoteRequestRejectedException;
+use TackQuote\TackQuote\Service\TackQuoteApiClient;
 use TackQuote\TackQuote\Storefront\Controller\QuoteRequestController;
 
 /**
@@ -180,5 +190,53 @@ class QuoteRequestControllerLogicTest extends TestCase
         // A max below min is a merchant misconfiguration; min must win so the quote is
         // still fulfillable rather than collapsing to an impossible quantity.
         yield 'contradictory min/max favours min' => [10, 48, ['min' => 48, 'max' => 10]];
+    }
+
+    // ── What a shopper reads when TackQuote does not take the request ───────────
+
+    /** @return iterable<string, array{\Throwable, int, string}> */
+    public static function refusals(): iterable
+    {
+        $raw = 'lineItems.0.name must be shorter than or equal to 500 characters';
+
+        yield 'a field' => [new QuoteRequestRejectedException($raw, 400, fields: ['note']), 422, 'tackQuote.message.checkFields tackQuote.form.message'];
+        yield 'raw text' => [new QuoteRequestRejectedException($raw, 422, fields: ['lineItems.0.name']), 422, 'tackQuote.message.unavailable'];
+        yield 'a key' => [new QuoteRequestRejectedException('Invalid API key', 401), 502, 'tackQuote.message.unavailable'];
+        yield 'our own check' => [new \InvalidArgumentException('Buyer email is required.'), 422, 'tackQuote.message.requiredFields'];
+    }
+
+    #[DataProvider('refusals')]
+    public function testTheShopperReadsTheShopsOwnWords(\Throwable $refusal, int $status, string $text): void
+    {
+        $product = self::product(5.0);
+        $product->setId(str_repeat('a', 32));
+        $product->setProductNumber('SW-1');
+        $product->setName('Shirt');
+        $context = $this->createStub(SalesChannelContext::class);
+        $context->method('getCurrency')->willReturn((new CurrencyEntity())->assign(['isoCode' => 'EUR']));
+        $found = new EntitySearchResult('product', 1, new EntityCollection([$product]), null, new Criteria(), Context::createDefaultContext());
+        $repository = $this->createStub(SalesChannelRepository::class);
+        $repository->method('search')->willReturn($found);
+        $client = $this->createStub(TackQuoteApiClient::class);
+        $client->method('submitQuoteRequest')->willThrowException($refusal);
+
+        $controller = new class($client, $repository) extends QuoteRequestController {
+            protected function trans(string $snippet, array $parameters = []): string
+            {
+                return trim($snippet . ' ' . implode($parameters));
+            }
+
+            protected function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
+            {
+                return 'https://shop.example/' . $route;
+            }
+        };
+        $answer = $controller->requestQuote(
+            new Request(request: ['email' => 'a@example.com', 'firstName' => 'Ada', 'productId' => $product->getId()]),
+            $context
+        );
+
+        static::assertSame($status, $answer->getStatusCode());
+        static::assertSame(['success' => false, 'message' => $text], json_decode((string) $answer->getContent(), true));
     }
 }

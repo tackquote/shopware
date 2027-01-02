@@ -1,3 +1,10 @@
+# 0.7.3
+
+* Fixed: when TackQuote refuses a quote request, the shopper reads your shop's own sentence with the
+  name of the field to check, in English or German. Before, it could be a technical text. What
+  TackQuote wrote is in Shopware's log. You can change the sentences under Settings > Snippets
+  (`tackQuote.message`).
+
 # 0.7.2
 
 * Fixed: long option names in the size and color grid wrap and can be read in full. Before, they

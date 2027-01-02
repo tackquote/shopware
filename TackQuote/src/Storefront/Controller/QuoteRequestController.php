@@ -117,16 +117,14 @@ class QuoteRequestController extends StorefrontController
                 // 0.6.0, API-key route only: the buyer's portal sign-in link.
                 'portalUrl' => $result['portalUrl'] ?? null,
             ]);
-        } catch (\InvalidArgumentException $e) {
-            return new JsonResponse(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\InvalidArgumentException) {
+            return new JsonResponse(['success' => false, 'message' => $this->trans('tackQuote.message.requiredFields')], 422);
         } catch (QuoteRequestRejectedException $e) {
-            // Lane n10 G4: TackQuote's own text only for 400/422 (a field the shopper can
-            // fix); every other failure shows one fixed translated line.
-            $shopperMessage = $e->shopperMessage();
-
-            return $shopperMessage !== null
-                ? new JsonResponse(['success' => false, 'message' => $shopperMessage], 422)
-                : new JsonResponse(['success' => false, 'message' => $this->trans('tackQuote.message.unavailable')], 502);
+            // The shop's own words; the client has logged what TackQuote wrote.
+            return new JsonResponse([
+                'success' => false,
+                'message' => $e->shopperMessage(fn (string $snippet, array $parameters): string => $this->trans($snippet, $parameters)),
+            ], $e->isAboutTheRequest() ? 422 : 502);
         } catch (\Throwable $e) {
             // Configuration gaps and anything unexpected: the fixed line, never the text.
             return new JsonResponse(['success' => false, 'message' => $this->trans('tackQuote.message.unavailable')], 502);
